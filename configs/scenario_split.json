@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "dataset": "RE1-OB",
+  "seed": 42,
+  "algorithm": "balanced_scenario_matching_v1",
+  "group_columns": ["dataset", "root_cause_service", "fault"],
+  "group_counts": {"train": 15, "validation": 5, "test": 5},
+  "policy": "All repetitions and time windows inherit their scenario partition. Inspected scenarios are training-only."
+}

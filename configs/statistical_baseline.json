@@ -1,0 +1,16 @@
+{
+  "protocol": "known_onset_development_smoke_test",
+  "reference_minutes": 4,
+  "normal_check_minutes": 1,
+  "post_minutes": 5,
+  "detector": {
+    "bin_seconds": 5,
+    "threshold": 5.0,
+    "persistence_bins": 3,
+    "min_reference_bins": 24,
+    "min_bin_coverage": 0.8,
+    "severity_cap": 100.0
+  },
+  "ranking": "mean_of_two_strongest_metric_scores_with_zero_padding",
+  "settings_status": "initial_heuristics_frozen_before_additional_case_inspection"
+}
