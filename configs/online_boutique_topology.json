@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "application": "Online Boutique",
+  "source_type": "reference_deployment",
+  "source_url": "https://github.com/GoogleCloudPlatform/microservices-demo/blob/v0.8.0/release/kubernetes-manifests.yaml",
+  "max_lag_seconds": 60,
+  "support_weight": 0.25,
+  "edges": [
+    {"caller": "cartservice", "callee": "redis-cart", "setting": "REDIS_ADDR", "line": 496},
+    {"caller": "checkoutservice", "callee": "cartservice", "setting": "CART_SERVICE_ADDR", "line": 134},
+    {"caller": "checkoutservice", "callee": "currencyservice", "setting": "CURRENCY_SERVICE_ADDR", "line": 132},
+    {"caller": "checkoutservice", "callee": "emailservice", "setting": "EMAIL_SERVICE_ADDR", "line": 130},
+    {"caller": "checkoutservice", "callee": "paymentservice", "setting": "PAYMENT_SERVICE_ADDR", "line": 128},
+    {"caller": "checkoutservice", "callee": "productcatalogservice", "setting": "PRODUCT_CATALOG_SERVICE_ADDR", "line": 124},
+    {"caller": "checkoutservice", "callee": "shippingservice", "setting": "SHIPPING_SERVICE_ADDR", "line": 126},
+    {"caller": "frontend", "callee": "adservice", "setting": "AD_SERVICE_ADDR", "line": 289},
+    {"caller": "frontend", "callee": "cartservice", "setting": "CART_SERVICE_ADDR", "line": 281},
+    {"caller": "frontend", "callee": "checkoutservice", "setting": "CHECKOUT_SERVICE_ADDR", "line": 287},
+    {"caller": "frontend", "callee": "currencyservice", "setting": "CURRENCY_SERVICE_ADDR", "line": 279},
+    {"caller": "frontend", "callee": "productcatalogservice", "setting": "PRODUCT_CATALOG_SERVICE_ADDR", "line": 277},
+    {"caller": "frontend", "callee": "recommendationservice", "setting": "RECOMMENDATION_SERVICE_ADDR", "line": 283},
+    {"caller": "frontend", "callee": "shippingservice", "setting": "SHIPPING_SERVICE_ADDR", "line": 285},
+    {"caller": "loadgenerator", "callee": "frontend", "setting": "FRONTEND_ADDR", "line": 586},
+    {"caller": "recommendationservice", "callee": "productcatalogservice", "setting": "PRODUCT_CATALOG_SERVICE_ADDR", "line": 200}
+  ]
+}

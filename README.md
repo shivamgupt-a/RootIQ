@@ -9,6 +9,7 @@ RootIQ compares statistical detection and service-level Isolation Forest on all
 of each service/fault scenario together. The validation stage compares detector
 settings on 25 additional incidents and freezes one setting for final evaluation.
 The final test evaluation covers the 25 incidents in the reserved partition.
+The dependency and timing study evaluates a topology-based ranking on training data.
 
 The first real incident has been prepared and inspected: 4,201 timestamps, 49
 metric columns, and a 70-minute observation window. See the measured
@@ -93,6 +94,14 @@ statistical baseline. Both use the known injection time to align windows.
 These results cover five held-out service and fault combinations. Open
 `reports/generated/test_evaluation/index.html` for scenario results, first-place
 misses and input provenance.
+
+## Dependency and timing study
+
+The development graph study compares severity, earliest confirmation and
+dependency timing. It uses a versioned Online Boutique reference topology and
+exports the timing and source behind each supported edge.
+The graph increased first-place diagnoses from 52 to 53 of 75 training incidents.
+See the [dependency study](docs/dependency_study.md).
 
 ## Statistical detection and service ranking
 
