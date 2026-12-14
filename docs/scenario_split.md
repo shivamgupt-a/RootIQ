@@ -15,7 +15,7 @@ No baseline settings or predictions were changed during split construction.
 
 | Partition | Scenario groups | Catalogue incidents | Registered local telemetry |
 | --- | ---: | ---: | ---: |
-| Training | 15 | 75 | 6 |
+| Training | 15 | 75 | 75 |
 | Validation | 5 | 25 | 0 |
 | Test | 5 | 25 | 0 |
 
@@ -25,9 +25,8 @@ of its 25 scenarios. All five repetitions stay in the same partition. Any window
 later extracted from those incidents must inherit that partition.
 
 The six previously inspected scenarios and all their repetitions are forced into
-training. They account for 30 assigned training incidents, of which six currently
-have telemetry prepared locally. The remaining training assignments are metadata
-only. Validation/test telemetry has not been downloaded or opened.
+training. The full training registry reuses the original six incident IDs and
+adds 69 new blind copies. The validation and test partitions contain metadata only.
 
 Every partition covers all five services and fault categories. Training contains
 three scenarios per service and three per fault; validation/test each contain one.
@@ -86,24 +85,74 @@ Labels and original source names remain in private metadata. Inference receives
 blind telemetry rather than this split manifest. Public audit files expose
 aggregate counts without individual held-out case assignments.
 
+## Training comparison
+
+The acquisition script builds a training-only download list from the verified
+split. It retrieves `metrics.parquet` at the pinned revision and takes injection
+times from the hashed catalogue. Reruns skip completed transfers. The private ID
+mapping survives interruptions, so a retry can reuse previously prepared files.
+Preparation checks dimensions, time bounds, pre-injection row counts, blind
+metadata and equality of every source and blind frame. The resulting private
+registry records 225 hashes covering raw metrics, blind metrics and incident JSON.
+
+The 75 incidents contain 158,475 timestamps. Seven have missing measurements
+somewhere in the recording. All 75 raw file hashes are distinct. Catalogue
+timestamps show no overlapping ten-minute experiment windows across partitions.
+These checks cannot rule out every shared upstream experiment.
+
+Both detectors fit each incident separately, using only its own four-minute
+reference window. A one-minute pre-injection check and five-minute post-injection
+diagnosis reset persistence independently. Each incident yields 47, 11 and 59
+completed five-second bins respectively. The comparison masks a service's eligible
+metrics together when a required value is missing. Unsupported and insufficient
+reference features are excluded first. Both methods must have identical service
+availability in every monitoring bin. Missing observations break persistence.
+
+The statistical baseline ranks by the two strongest metric scores. The forest
+uses one model per service with enough varying features, using 64 trees, seed 42
+and one CPU worker. Reference medians and scales centre the inputs. A bin must
+exceed the 95th percentile of that service's reference anomaly scores. The
+strength is the anomaly score divided by this threshold. Changes in constant
+features contribute a bounded signal of one. The forest takes the stronger
+signal and requires three consecutive flagged service bins. It ranks by the
+90th percentile of confirmed strength times the fraction of confirmed bins.
+The statistical detector checks persistence per metric. Each method therefore
+includes its own scoring and aggregation rules.
+
+The runner saves label-free predictions before joining ground truth. Unsupported
+roots receive zero credit. Ties use alphabetical service order. Four statistical
+rankings had a tie for first place, including two where the root ranked first.
+Both methods produced a positive diagnosis for every training incident.
+
+The comparison measures processing time from window extraction through service
+ranking. Each method includes the common reference preparation time and its own
+monitoring binning. Input verification, file reads and report writing are excluded.
+The runner verifies that both methods used identical monitoring values and
+service availability. Runtime varies with hardware and other work on the CPU.
+
+The statistical method ranked the injected service first in 53 cases and
+Isolation Forest in 37. Both succeeded in 31 cases and both missed in 16.
+The 21.3 percentage point difference had a paired 95% bootstrap interval of
+4.0 to 38.7 points across these training scenarios. The bootstrap resamples 15
+whole scenarios with replacement 5,000 times using seed 42, keeping each
+scenario's five repetitions and both methods together. Each fault has only
+three training scenarios. Generalization requires held-out evaluation.
+
+The statistical method flagged 490 of 825 pre-injection bins across 64 checks.
+Isolation Forest flagged 372 bins across 67 checks. A method can alert in more
+incidents while spending fewer bins in an alert state. Adjacent bins are dependent,
+and the dataset supplies no per-bin labels for natural background anomalies.
+
 ## Next experiment
 
-1. Acquire only assigned training telemetry and prepare blind copies.
-2. Establish identical observation windows, candidate sets, and missing-data rules.
-3. Compare statistical detection with Isolation Forest using training data.
-4. Use validation for limited, recorded model/threshold selection.
-5. Freeze the complete method and protocol before the final test run.
-6. Report ranking, normal-period alert proxies, coverage, latency, and scenario-level uncertainty.
-
-If per-incident past-reference adaptation is permitted during evaluation, declare
-it explicitly and apply it identically to all methods. It must not use post-cutoff
-observations or root-cause labels. Shared-run or duplicate-telemetry leakage checks
-may need additional metadata once more telemetry is acquired.
+Define a small candidate set, the alert budget and the selection rule before
+accessing validation telemetry. Apply the same past-reference protocol to both
+methods. Freeze the chosen method before the single final test run.
 
 ## Learning task
 
 Explain why randomly splitting timestamp rows leaks an incident across partitions.
 Then explain why placing repetition 1 in training and repetition 2 of the same
 service/fault experiment in test is weaker than holding out their whole scenario.
-Finally, distinguish 75 assigned training incidents from six downloaded incidents
-and from the number of incidents actually used in a model-fitting run.
+Finally, explain how the original six development cases relate to the 75 training
+incidents and why the comparison has 15 scenario groups.

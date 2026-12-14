@@ -17,6 +17,7 @@ import pandas as pd
 from huggingface_hub import HfApi, hf_hub_download
 
 from rootiq.data import load_metrics
+from rootiq.evaluation.development import verify_development_inputs
 
 ROOT = Path(__file__).resolve().parents[1]
 PRIVATE = ROOT / "data" / "private"
@@ -30,15 +31,6 @@ def checksum(path: Path) -> str:
     """Hash a file without loading the complete file into memory."""
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
-def verify_existing(manifest: dict) -> None:
-    """Reject accidental changes to the pinned source or blind data."""
-    for relative_path, expected in manifest["file_sha256"].items():
-        path = ROOT / relative_path
-        if not path.is_file() or checksum(path) != expected:
-            raise ValueError(f"Missing or changed prepared file: {relative_path}")
-    load_metrics(BLIND / manifest["incident_id"] / "metrics.parquet")
 
 
 def main() -> None:
@@ -56,7 +48,7 @@ def main() -> None:
         manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
         if args.revision and manifest["dataset_revision"] != args.revision:
             raise ValueError("Requested revision differs from the prepared incident.")
-        verify_existing(manifest)
+        verify_development_inputs(ROOT, manifest)
         print(f"Verified existing development incident: {manifest['incident_id']}")
         return
 
@@ -180,8 +172,8 @@ def main() -> None:
             for path in (index_path, source_metrics, onset_file, blind_metrics, blind_manifest)
         },
     }
+    verify_development_inputs(ROOT, manifest)
     MANIFEST.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    verify_existing(manifest)
     print(f"Prepared one development incident: {incident_id}")
     print("Labels and source identifiers remain in data/private.")
 

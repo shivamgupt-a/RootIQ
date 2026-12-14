@@ -177,6 +177,6 @@ the original prediction. Raw and blind telemetry are hash-verified and unchanged
 5. Explain the difference between a constant reference, missing telemetry, and no anomaly.
 6. Load a saved reference state and identify which parameters came from past data.
 
-Scenario-group splitting is complete. The next milestone is training-data
-acquisition followed by a controlled classical multivariate comparison.
-Threshold tuning must use validation and must not inspect test scenarios.
+The [training comparison](scenario_split.md#training-comparison) extends the six
+development checks to all 75 assigned training incidents. Validation follows
+once the model selection rule and alert budget are specified.

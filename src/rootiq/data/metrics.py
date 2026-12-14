@@ -33,6 +33,19 @@ def load_metrics(path: Path, *, observation_end: str | pd.Timestamp | None = Non
         timestamps = pd.to_datetime(raw_time, unit="s", utc=True, errors="raise")
     except (ValueError, OverflowError) as error:
         raise ValueError("Invalid Unix-second timestamps.") from error
+    if timestamps.isna().any():
+        raise ValueError("Invalid Unix-second timestamps.")
+    if observation_end is not None:
+        cutoff = pd.Timestamp(observation_end)
+        if cutoff.tzinfo is None:
+            raise ValueError("observation_end must include a timezone.")
+        # Duplicate times and bad readings outside the requested prefix must
+        # have no effect on a replay at an earlier time.
+        selected = timestamps <= cutoff.tz_convert("UTC")
+        frame = frame.loc[selected]
+        timestamps = timestamps.loc[selected]
+        if frame.empty:
+            raise ValueError("No observations exist at or before the cutoff.")
     if timestamps.duplicated().any():
         raise ValueError("Duplicate timestamps require an explicit resolution policy.")
 
@@ -45,17 +58,8 @@ def load_metrics(path: Path, *, observation_end: str | pd.Timestamp | None = Non
         if not np.isfinite(observed).all():
             raise ValueError(f"Metric {name!r} contains infinite values.")
 
-    values = values.copy()
     values.index = pd.DatetimeIndex(timestamps, name="time")
-    values = values.sort_index()
-    if observation_end is not None:
-        cutoff = pd.Timestamp(observation_end)
-        if cutoff.tzinfo is None:
-            raise ValueError("observation_end must include a timezone.")
-        values = values.loc[values.index <= cutoff.tz_convert("UTC")]
-        if values.empty:
-            raise ValueError("No observations exist at or before the cutoff.")
-    return values
+    return values.sort_index()
 
 
 def summarize_metrics(frame: pd.DataFrame) -> dict[str, Any]:

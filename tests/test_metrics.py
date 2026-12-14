@@ -24,7 +24,7 @@ def test_sorting_preserves_missing_observations(tmp_path: Path) -> None:
     assert result.iloc[2, 0] == 30.0
 
 
-@pytest.mark.parametrize("times", [[1, 1], [1, np.nan], [1, np.inf], [True, False]])
+@pytest.mark.parametrize("times", [[1, 1], [1, np.nan], [1, np.inf], [True, False], [-(2**63), 2]])
 def test_invalid_timestamps_rejected(tmp_path: Path, times: list) -> None:
     path = write_fixture(tmp_path, time=times, service_cpu=[1.0, 2.0])
     with pytest.raises(ValueError):
@@ -50,6 +50,15 @@ def test_cutoff_requires_timezone(tmp_path: Path) -> None:
     path = write_fixture(tmp_path, time=[1, 2], service_cpu=[1.0, 2.0])
     with pytest.raises(ValueError, match="timezone"):
         load_metrics(path, observation_end="1970-01-01T00:00:02")
+
+
+@pytest.mark.parametrize("future", [[3, 3], [3, 4]])
+def test_invalid_readings_after_cutoff_cannot_block_replay(tmp_path, future):
+    path = write_fixture(tmp_path, time=[1, 2, *future], service_cpu=[1.0, 2.0, 3.0, np.inf])
+    prefix = load_metrics(path, observation_end="1970-01-01T00:00:02Z")
+    assert prefix.service_cpu.tolist() == [1.0, 2.0]
+    with pytest.raises(ValueError):
+        load_metrics(path)
 
 
 def test_cadence_uses_observed_metric_times(tmp_path: Path) -> None:

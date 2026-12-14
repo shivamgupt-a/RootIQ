@@ -11,7 +11,8 @@ import pandas as pd
 
 from rootiq.data import load_metrics
 from rootiq.detection import DetectorConfig, StatisticalDetector
-from rootiq.evaluation.splits import load_frozen_split, require_training_cases
+from rootiq.evaluation.development import verify_development_inputs
+from rootiq.evaluation.windows import incident_windows
 from rootiq.ranking import rank_services
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,61 +27,21 @@ def records(frame: pd.DataFrame) -> list[dict]:
     return json.loads(frame.to_json(orient="records"))
 
 
-def enforce_training_split(cases: list[dict], dataset_revision: str) -> dict[str, str]:
-    """Check membership before reading or hashing per-incident telemetry."""
-    split_path = ROOT / "data/private/splits/re1_ob_v1.json"
+def load_development_cases() -> tuple[list[dict], dict[str, str]]:
+    """Check split membership, labels and source bindings before scoring."""
+    private = ROOT / "data/private"
+    split_path = private / "splits/re1_ob_v1.json"
     if not split_path.exists():
         raise ValueError("Create the frozen split with scripts/create_scenario_split.py first.")
-    saved = load_frozen_split(split_path)
-    if saved["dataset_revision"] != dataset_revision:
-        raise ValueError("Development cases use a different dataset revision from the split.")
-    for path, expected in [
-        (ROOT / "data/private/development_selection.json", saved["provenance"]["exposure_sha256"]),
-        (ROOT / "configs/scenario_split.json", saved["provenance"]["configuration_sha256"]),
-        (ROOT / "data/private/raw/cases.parquet", saved["provenance"]["index_sha256"]),
-    ]:
-        if checksum(path) != expected:
-            raise ValueError("Split inputs changed after freezing.")
-    require_training_cases(saved, [case["source_case"] for case in cases])
-    return {"split_manifest_sha256": checksum(split_path)}
-
-
-def load_development_cases() -> tuple[list[dict], dict[str, str]]:
-    private = ROOT / "data/private"
     registry = private / "development_set.json"
-    if registry.exists():
-        saved = json.loads(registry.read_text(encoding="utf-8"))
-        if saved["purpose"] != "development_only":
-            raise ValueError("Refusing to inspect non-development labels.")
-        split_provenance = enforce_training_split(saved["cases"], saved["dataset_revision"])
-        for relative, expected in saved["file_sha256"].items():
-            path = (ROOT / relative).resolve()
-            if not path.is_relative_to(ROOT) or checksum(path) != expected:
-                raise ValueError("Development input integrity check failed.")
-        return saved["cases"], {
-            "registry_sha256": checksum(registry),
-            "dataset_revision": saved["dataset_revision"],
-            **split_provenance,
-        }
-    initial_path = private / "initial_incident.json"
-    initial = json.loads(initial_path.read_text(encoding="utf-8"))
-    if initial["purpose"] != "development_only":
-        raise ValueError("Only a development incident may be inspected.")
-    cases = [
-        {
-            "incident_id": initial["incident_id"],
-            "source_case": initial["source_case"],
-            **initial["ground_truth"],
-        }
-    ]
-    split_provenance = enforce_training_split(cases, initial["dataset_revision"])
-    for relative, expected in initial["file_sha256"].items():
-        if checksum(ROOT / relative) != expected:
-            raise ValueError("Initial input integrity check failed.")
+    if not registry.exists():
+        registry = private / "initial_incident.json"
+    saved = json.loads(registry.read_text(encoding="utf-8"))
+    cases = verify_development_inputs(ROOT, saved)
     return cases, {
-        "registry_sha256": checksum(initial_path),
-        "dataset_revision": initial["dataset_revision"],
-        **split_provenance,
+        "registry_sha256": checksum(registry),
+        "dataset_revision": saved["dataset_revision"],
+        "split_manifest_sha256": checksum(split_path),
     }
 
 
@@ -158,11 +119,7 @@ def main() -> None:
         normal_start = onset - pd.Timedelta(minutes=protocol["normal_check_minutes"])
         reference_start = normal_start - pd.Timedelta(minutes=protocol["reference_minutes"])
         post_end = onset + pd.Timedelta(minutes=protocol["post_minutes"])
-        if frame.index.min() > reference_start or frame.index.max() < post_end:
-            raise ValueError("Incident cannot cover the declared development protocol.")
-        reference = frame.loc[(frame.index >= reference_start) & (frame.index < normal_start)]
-        normal = frame.loc[(frame.index >= normal_start) & (frame.index < onset)]
-        post = frame.loc[(frame.index >= onset) & (frame.index < post_end)]
+        reference, normal, post = incident_windows(frame, onset, protocol)
         started = perf_counter()
         model = StatisticalDetector(config).fit(reference)
         normal_result, result = model.score(normal), model.score(post)

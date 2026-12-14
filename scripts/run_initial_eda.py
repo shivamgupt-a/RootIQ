@@ -16,6 +16,7 @@ import pandas as pd
 from rootiq.data import load_metrics, summarize_metrics
 from rootiq.eda import analyse_incident, benchmark_coverage
 from rootiq.eda.report import narrative, render_figures, write_html_report
+from rootiq.evaluation.development import verify_development_inputs
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -57,16 +58,9 @@ def main() -> None:
 
     manifest_path = ROOT / "data/private/initial_incident.json"
     provenance = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if provenance["purpose"] != "development_only":
-        raise ValueError("This label-aware EDA command must not inspect a held-out incident.")
-    paths = [ROOT / relative for relative in provenance["file_sha256"]]
-    for path in paths:
-        if not path.resolve().is_relative_to(ROOT):
-            raise ValueError("An input path escapes RootIQ.")
-        expected = provenance["file_sha256"][path.relative_to(ROOT).as_posix()]
-        if digest(path) != expected:
-            raise ValueError(f"Input integrity check failed: {path.name}")
-    before_hashes = {path: digest(path) for path in [manifest_path, *paths]}
+    verify_development_inputs(ROOT, provenance)
+    before_hashes = {ROOT / path: value for path, value in provenance["file_sha256"].items()}
+    before_hashes[manifest_path] = digest(manifest_path)
 
     started = perf_counter()
     metrics_path = ROOT / "data/blind" / provenance["incident_id"] / "metrics.parquet"

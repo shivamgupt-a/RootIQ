@@ -72,11 +72,21 @@ class StatisticalDetector:
         self.reference_end: pd.Timestamp | None = None
         self.cadence_seconds: float | None = None
 
-    def _bins(self, frame: pd.DataFrame, cutoff: pd.Timestamp) -> pd.DataFrame:
+    def completed_bins(self, frame: pd.DataFrame, cutoff: pd.Timestamp) -> pd.DataFrame:
+        """Apply the fitted reference cadence and coverage rule to a UTC window."""
+        if self.cadence_seconds is None:
+            raise ValueError("Fit the reference cadence before binning telemetry.")
+        return self._aggregate(frame, cutoff, self.cadence_seconds)
+
+    def _aggregate(
+        self, frame: pd.DataFrame, cutoff: pd.Timestamp, cadence_seconds: float
+    ) -> pd.DataFrame:
         rule = f"{self.config.bin_seconds}s"
         grouped = frame.resample(rule, origin="epoch", closed="left", label="right")
-        values, counts = grouped.median(), grouped.count()
-        expected = max(1.0, self.config.bin_seconds / self.cadence_seconds)
+        # Nullable integer/float columns return pd.NA for empty bins. Convert
+        # to numeric NaNs so threshold comparisons never produce unknown booleans.
+        values, counts = grouped.median().astype(float), grouped.count()
+        expected = max(1.0, self.config.bin_seconds / cadence_seconds)
         values = values.where(counts / expected >= self.config.min_bin_coverage)
         starts = values.index - pd.Timedelta(seconds=self.config.bin_seconds)
         # A bin is available only at its right boundary. No incomplete last bin
@@ -89,9 +99,9 @@ class StatisticalDetector:
         intervals = reference.index.to_series().diff().dt.total_seconds().dropna()
         if intervals.empty:
             raise ValueError("Reference telemetry needs multiple timestamps.")
-        self.cadence_seconds = float(intervals.median())
-        self.reference_end = reference.index.max()
-        binned = self._bins(reference, self.reference_end)
+        cadence_seconds = float(intervals.median())
+        reference_end = reference.index.max()
+        binned = self._aggregate(reference, reference_end, cadence_seconds)
         if len(binned) < self.config.min_reference_bins:
             raise ValueError("Not enough completed reference bins.")
         records = []
@@ -115,9 +125,12 @@ class StatisticalDetector:
                     "observed_reference_bins": len(observed),
                 }
             )
-        self.reference = pd.DataFrame(records).set_index("metric")
-        if self.reference.family.eq("unknown").all():
+        profile = pd.DataFrame(records).set_index("metric")
+        if profile.family.eq("unknown").all():
             raise ValueError("No supported RCAEval metric families are available.")
+        self.reference = profile
+        self.reference_end = reference_end
+        self.cadence_seconds = cadence_seconds
         return self
 
     def score(
@@ -125,6 +138,10 @@ class StatisticalDetector:
     ) -> DetectionResult:
         if self.reference is None:
             raise ValueError("Fit the detector before scoring.")
+        if not isinstance(observations.index, pd.DatetimeIndex) or observations.index.tz is None:
+            raise ValueError("A timezone-aware DatetimeIndex is required.")
+        if observations.index.hasnans:
+            raise ValueError("Monitoring timestamps must be nonmissing.")
         if cutoff is None:
             cutoff = observations.index.max()
         cutoff = pd.Timestamp(cutoff)
@@ -138,7 +155,7 @@ class StatisticalDetector:
             raise ValueError("Monitoring observations must follow the fitted reference.")
         unknown = sorted(set(observations.columns) - set(self.reference.index))
         aligned = observations.reindex(columns=self.reference.index)
-        binned = self._bins(aligned, min(cutoff, observations.index.max()))
+        binned = self.completed_bins(aligned, min(cutoff, observations.index.max()))
         if binned.empty:
             raise ValueError("No completed monitoring bins are available.")
         scores = pd.DataFrame(np.nan, index=binned.index, columns=binned.columns)
@@ -236,12 +253,33 @@ class StatisticalDetector:
         model = cls(DetectorConfig(**state["config"]))
         model.reference_end = pd.Timestamp(state["reference_end"])
         model.cadence_seconds = float(state["cadence_seconds"])
-        if model.reference_end.tzinfo is None or model.cadence_seconds <= 0:
+        if (
+            model.reference_end.tzinfo is None
+            or not np.isfinite(model.cadence_seconds)
+            or model.cadence_seconds <= 0
+        ):
             raise ValueError("Invalid reference timestamp or cadence.")
         model.reference = pd.DataFrame(state["reference_metrics"]).set_index("metric")
         model.reference[["center", "scale"]] = model.reference[["center", "scale"]].astype(float)
         if not model.reference.index.is_unique:
             raise ValueError("Duplicate fitted metric names.")
+        for name, row in model.reference.iterrows():
+            if (row.component, row.family) != metric_identity(name):
+                raise ValueError("Saved metric identity disagrees with its name.")
+            if row.policy in {"insufficient_reference", "unsupported_metric"}:
+                continue
+            if (
+                not np.isfinite(row.center)
+                or row.observed_reference_bins < model.config.min_reference_bins
+            ):
+                raise ValueError("Invalid fitted metric reference.")
+            if row.policy == "constant_reference":
+                if pd.notna(row.scale):
+                    raise ValueError("A constant reference must be unscaled.")
+            elif row.policy not in {"MAD", "IQR", "SD_fallback"} or not (
+                np.isfinite(row.scale) and row.scale > 0
+            ):
+                raise ValueError("Invalid fitted metric scale or policy.")
         return model
 
 

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from rootiq.evaluation.development import check_development_metadata
 from rootiq.evaluation.splits import (
     build_scenario_assignment,
     canonical_json,
@@ -87,14 +88,29 @@ def main() -> None:
         "forced_train_groups": sorted(forced),
         "assignments": json.loads(assignment.to_json(orient="records")),
     }
+    require_training_cases(manifest, [case["source_case"] for case in registry["cases"]])
+    check_development_metadata(ROOT, registry)
+    check_development_metadata(ROOT, initial)
     if args.verify_only:
         if load_frozen_split(SPLIT_PATH) != manifest:
             raise ValueError("Current inputs disagree with the frozen split.")
     else:
         freeze_split(SPLIT_PATH, manifest)
-    require_training_cases(manifest, [case["source_case"] for case in registry["cases"]])
 
     available = {case["source_case"] for case in registry["cases"]}
+    training_path = PRIVATE / "training_set.json"
+    if training_path.exists():
+        training = json.loads(training_path.read_text(encoding="utf-8"))
+        registered = [case["source_case"] for case in training["cases"]]
+        require_training_cases(manifest, registered)
+        if (
+            training["purpose"] != "training_only"
+            or training["split_sha256"] != checksum(SPLIT_PATH)
+            or training["dataset_revision"] != manifest["dataset_revision"]
+            or len(registered) != int(assignment.partition.eq("train").sum())
+        ):
+            raise ValueError("Training registry disagrees with the frozen assignment.")
+        available.update(registered)
     counts = []
     for partition in ("train", "validation", "test"):
         selected = assignment.loc[assignment.partition.eq(partition)]
@@ -165,9 +181,9 @@ def main() -> None:
             "five repetitions per scenario. "
             "The six inspected scenarios are reserved for training.</p>"
             '<div class="scroll">' + table + "</div>"
-            "<p>Assigned catalogue incidents are not counts of downloaded, fitted, "
-            "or evaluated incidents. "
-            "Only six blind training incidents are currently registered.</p>"
+            f"<p>The private registry lists {len(available)} blind training incidents. "
+            "The raw column counts local measurement files. Experiment reports track "
+            "which incidents each method scored.</p>"
             "<h2>What this tests</h2><p>Validation and test hold out service/fault combinations "
             "while all partitions retain all five service and fault categories. This does not "
             "establish unseen-service, unseen-fault-type, or cross-application generalization.</p>"
@@ -175,12 +191,10 @@ def main() -> None:
             "<code>data/private/splits/re1_ob_v1.json</code>. "
             "Public summaries contain counts only. "
             "The development runner checks case membership before opening telemetry. "
-            "No threshold tuning, model fitting, holdout downloads, "
-            "or test evaluation was performed.</p>"
-            "<h2>Next experiment</h2><p>Acquire training incidents using the frozen assignments, "
-            "compare reference statistics and Isolation Forest, select thresholds on validation, "
-            "then perform the locked test once. Report scenario-level uncertainty: each held-out "
-            "partition has five scenario groups, not 25 independent fault scenarios.</p>"
+            "The split audit uses catalogue and registry metadata only.</p>"
+            "<h2>Evaluation plan</h2><p>Compare methods on training incidents, select "
+            "thresholds on validation, then perform the locked test once. Each held-out "
+            "partition has five scenario groups with five repetitions each.</p>"
             '<p><a href="partition_counts.csv">Partition counts</a> · '
             '<a href="summary.json">Split audit summary</a></p></html>'
         )

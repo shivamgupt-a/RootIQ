@@ -146,6 +146,21 @@ def load_frozen_split(path: Path) -> dict:
     return saved
 
 
+def verified_project_split(root: Path) -> dict:
+    """Check the immutable assignment and the three inputs used to build it."""
+    private = root / "data/private"
+    saved = load_frozen_split(private / "splits/re1_ob_v1.json")
+    for key, path in [
+        ("exposure_sha256", private / "development_selection.json"),
+        ("configuration_sha256", root / "configs/scenario_split.json"),
+        ("index_sha256", private / "raw/cases.parquet"),
+    ]:
+        with path.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != saved["provenance"][key]:
+                raise ValueError("Split inputs changed after freezing.")
+    return saved
+
+
 def freeze_split(path: Path, manifest: dict) -> dict:
     """Create once; reruns verify equality and refuse changed inputs or reshuffling."""
     validate_assignment(pd.DataFrame(manifest["assignments"]), set(manifest["forced_train_groups"]))

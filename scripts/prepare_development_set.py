@@ -9,6 +9,7 @@ from uuid import uuid4
 import pandas as pd
 
 from rootiq.data import load_metrics
+from rootiq.evaluation.development import verify_development_inputs
 
 ROOT = Path(__file__).resolve().parents[1]
 PRIVATE = ROOT / "data/private"
@@ -78,12 +79,7 @@ def plan_development_set() -> dict:
 def prepare(plan: dict) -> None:
     if REGISTRY.exists():
         registry = json.loads(REGISTRY.read_text(encoding="utf-8"))
-        if registry["selection_sha256"] != checksum(PLAN):
-            raise ValueError("Development selection changed after preparation.")
-        for relative, expected in registry["file_sha256"].items():
-            path = (ROOT / relative).resolve()
-            if not path.is_relative_to(ROOT) or checksum(path) != expected:
-                raise ValueError("Prepared development file is missing or changed.")
+        verify_development_inputs(ROOT, registry)
         print(f"Verified {len(registry['cases'])} existing development incidents.")
         return
     initial = json.loads((PRIVATE / "initial_incident.json").read_text(encoding="utf-8"))

@@ -66,6 +66,33 @@ def test_missing_bin_breaks_a_persistent_run() -> None:
     assert pd.isna(result.scores.loc["2020-01-01T00:05:15Z", "service_cpu"])
 
 
+@pytest.mark.parametrize("dtype", ["Int64", "Float64"])
+def test_nullable_constant_reference_and_missing_samples(dtype):
+    model = StatisticalDetector().fit(reference_frame().astype(dtype))
+    monitor = monitor_frame().astype(dtype)
+    monitor["other_error"] = pd.Series(1, index=monitor.index, dtype=dtype)
+    monitor.iloc[10:15, 1] = pd.NA
+    result = model.score(monitor)
+    assert pd.isna(result.scores.other_error.iloc[2])
+    assert result.confirmed.other_error.iloc[:6].tolist() == [False] * 5 + [True]
+
+
+def test_failed_refit_keeps_previous_model_and_rejects_invalid_state():
+    model = StatisticalDetector().fit(reference_frame())
+    state = model.to_state()
+    with pytest.raises(ValueError, match="Not enough"):
+        model.fit(monitor_frame(10))
+    with pytest.raises(ValueError, match="supported"):
+        model.fit(reference_frame().rename(columns=lambda x: x + "_unknown"))
+    assert model.to_state() == state
+    with pytest.raises(ValueError, match="cadence"):
+        StatisticalDetector.from_state({**state, "cadence_seconds": np.nan})
+    variable = next(r for r in state["reference_metrics"] if r["metric"] == "service_cpu")
+    variable["scale"] = 0.0
+    with pytest.raises(ValueError, match="scale"):
+        StatisticalDetector.from_state(state)
+
+
 def test_constant_reference_change_is_bounded_and_identified() -> None:
     model = StatisticalDetector().fit(reference_frame())
     monitor = monitor_frame()
@@ -148,6 +175,8 @@ def test_service_ranking_uses_all_components_and_abstains_without_evidence() -> 
         ("frontend-external_workload", ("frontend-external", "load")),
         ("service_with_underscores_cpu", ("service_with_underscores", "cpu")),
         ("service_latency-101", ("service_latency-101", "unknown")),
+        ("_cpu", ("_cpu", "unknown")),
+        ("service_latency-²", ("service_latency-²", "unknown")),
     ],
 )
 def test_verified_schema_variants_do_not_create_fake_services(name, expected) -> None:

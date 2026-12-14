@@ -66,7 +66,7 @@ def bootstrap_median_change(
         raise ValueError("Use at least 50 bootstrap repetitions and positive block size.")
     medians = []
     for series in (reference, comparison):
-        values = series.to_numpy(dtype=float)
+        values = series.to_numpy(dtype=float, na_value=np.nan)
         if not np.isfinite(values).any():
             return np.nan, np.nan
         block = min(block_rows, max(1, len(values) // 2))
@@ -74,8 +74,10 @@ def bootstrap_median_change(
         starts = rng.integers(0, len(values) - block + 1, size=(repetitions, count))
         indices = (starts[:, :, None] + np.arange(block)).reshape(repetitions, -1)
         samples = values[indices[:, : len(values)]]
-        with np.errstate(invalid="ignore"):
-            medians.append(np.nanmedian(samples, axis=1))
+        valid = np.isfinite(samples).any(axis=1)
+        draws = np.full(repetitions, np.nan)
+        draws[valid] = np.nanmedian(samples[valid], axis=1)
+        medians.append(draws)
     differences = medians[1] - medians[0]
     finite = differences[np.isfinite(differences)]
     if not len(finite):
@@ -88,7 +90,8 @@ def window_statistics(reference: pd.DataFrame, comparison: pd.DataFrame) -> pd.D
     """Describe raw changes; standardized shifts are effect descriptors, not RCA scores."""
     rows = []
     for metric in reference.columns:
-        before, after = reference[metric].dropna(), comparison[metric].dropna()
+        before = reference[metric].dropna().astype(float)
+        after = comparison[metric].dropna().astype(float)
         component, family = metric_identity(metric)
         scale, policy = reference_scale(before)
         median_before, median_after = float(before.median()), float(after.median())
@@ -122,7 +125,9 @@ def window_statistics(reference: pd.DataFrame, comparison: pd.DataFrame) -> pd.D
                 "pre_nonzero_count": int(before.ne(0).sum()),
                 "post_nonzero_count": int(after.ne(0).sum()),
                 "post_outside_reference_p01_p99_fraction": (
-                    ((after < lower) | (after > upper)).mean() if len(after) else np.nan
+                    ((after < lower) | (after > upper)).mean()
+                    if len(before) and len(after)
+                    else np.nan
                 ),
                 "reference_lag1_pearson": (
                     reference[metric].autocorr() if before.nunique() > 1 else np.nan
@@ -159,8 +164,11 @@ def analyse_incident(
     seed: int = 42,
 ) -> IncidentEDA:
     """Run the descriptive EDA with matched windows and a bounded bootstrap budget."""
+    if bootstrap_reps < 50 or block_seconds <= 0:
+        raise ValueError("Use at least 50 bootstrap repetitions and positive block duration.")
     reference, comparison = split_windows(frame, onset, window_minutes)
-    statistics = window_statistics(reference, comparison)
+    primary = window_statistics(reference, comparison)
+    statistics = primary.copy()
     statistics["full_missing_count"] = frame.isna().sum()
     statistics["full_unique_values"] = frame.nunique()
     statistics["full_min"] = frame.min()
@@ -191,6 +199,8 @@ def analyse_incident(
     interval = float(frame.index.to_series().diff().dt.total_seconds().median())
     block_rows = max(1, round(block_seconds / interval))
     top = statistics["standardized_median_change"].abs().dropna().nlargest(6).index
+    statistics["bootstrap_delta_ci_low"] = np.nan
+    statistics["bootstrap_delta_ci_high"] = np.nan
     rng = np.random.default_rng(seed)
     for metric in top:
         low, high = bootstrap_median_change(
@@ -204,9 +214,15 @@ def analyse_incident(
         statistics.loc[metric, "bootstrap_delta_ci_high"] = high
 
     sensitivity_parts = []
-    for minutes in (5, 10, 20):
-        before, after = split_windows(frame, onset, minutes)
-        table = window_statistics(before, after).reset_index()
+    for minutes in sorted({5, 10, 20, window_minutes}):
+        duration = pd.Timedelta(minutes=minutes)
+        if frame.index.min() > onset - duration or frame.index.max() < onset + duration:
+            continue
+        if minutes == window_minutes:
+            table = primary.reset_index()
+        else:
+            before, after = split_windows(frame, onset, minutes)
+            table = window_statistics(before, after).reset_index()
         table.insert(0, "window_minutes", minutes)
         sensitivity_parts.append(table)
 

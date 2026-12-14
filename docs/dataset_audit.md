@@ -31,7 +31,7 @@ cadence, missingness, or feature set of every RCAEval incident.
 - Root-cause labels, source case name, injection time, hashes, and dataset
   revision remain in `data/private/initial_incident.json`.
 - Rerunning preparation verifies existing hashes without querying the network.
-- No detector has been trained and no diagnosis performance has been measured.
+- This initial audit preceded the [training comparison](scenario_split.md#training-comparison).
 
 This stage implements logical label separation, not an operating-system security
 boundary. Separate mounts/process permissions are planned for later deployment.

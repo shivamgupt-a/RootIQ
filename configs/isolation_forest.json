@@ -1,0 +1,5 @@
+{
+  "n_estimators": 64,
+  "reference_quantile": 0.95,
+  "random_state": 42
+}

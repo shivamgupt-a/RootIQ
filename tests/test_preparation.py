@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 
 from rootiq.data import load_metrics
+from rootiq.evaluation.development import verify_development_inputs
 
 
 @pytest.mark.parametrize("local_only", [False, True])
@@ -73,6 +74,16 @@ def test_preparation_separates_labels_and_checks_pinned_files(
 
     monkeypatch.setattr(module, "HfApi", unexpected_network)
     module.main()
+    wrong_truth = {**provenance["ground_truth"], "inject_time": 3}
+    with pytest.raises(ValueError, match="labels"):
+        verify_development_inputs(tmp_path, {**provenance, "ground_truth": wrong_truth})
+    with pytest.raises(ValueError, match="inventory"):
+        verify_development_inputs(tmp_path, {**provenance, "incident_id": "inc_" + "a" * 32})
+    mapping = private / "training_ids.json"
+    mapping.write_text(json.dumps({source_case: "inc_" + "b" * 32}), encoding="utf-8")
+    with pytest.raises(ValueError, match="mapping"):
+        verify_development_inputs(tmp_path, provenance)
+    mapping.write_text(json.dumps({source_case: provenance["incident_id"]}), encoding="utf-8")
     (blind / "incident.json").write_text("{}", encoding="utf-8")
     with pytest.raises(ValueError, match="Missing or changed prepared file"):
         module.main()

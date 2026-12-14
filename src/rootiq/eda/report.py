@@ -84,12 +84,14 @@ def render_figures(
     save("01_incident_overview", fig)
 
     ordered = stats.sort_values(["family", "component"]).index
-    z = frame.subtract(result.reference.median()).divide(stats.reference_scale)
+    z = frame.astype(float).subtract(stats.pre_median).divide(stats.reference_scale)
     constant = stats.scale_policy.eq("constant_reference")
     for metric in stats.index[constant]:
         tolerance = 32 * np.finfo(float).eps * max(1, abs(stats.loc[metric, "pre_median"]))
         z[metric] = np.where(
-            (frame[metric] - stats.loc[metric, "pre_median"]).abs() <= tolerance, 0.0, np.nan
+            (frame[metric].astype(float) - stats.loc[metric, "pre_median"]).abs() <= tolerance,
+            0.0,
+            np.nan,
         )
     display = z.resample("10s").median().loc[:, ordered]
     transformed = np.sign(display.to_numpy()) * np.log10(1 + np.abs(display.to_numpy()))
@@ -141,7 +143,9 @@ def render_figures(
         ax.set_xlabel("Recorded units (log scale)" if log_latency else "Recorded units")
         ax.set_ylabel("Recorded timestamps")
         ax.legend(fontsize=8)
-    fig.suptitle("Top six median-shift descriptors: matched-window distributions", fontsize=14)
+    for ax in list(axes.flat)[len(top) :]:
+        ax.set_visible(False)
+    fig.suptitle("Matched-window distributions for the largest median shifts", fontsize=14)
     save("03_matched_distributions", fig)
 
     components = sorted(stats.component.unique())
@@ -149,8 +153,9 @@ def render_figures(
     for i, component in enumerate(components):
         for j, family in enumerate(FAMILIES):
             found = stats.loc[stats.component.eq(component) & stats.family.eq(family)]
-            if len(found):
-                matrix[i, j] = 1 if found.full_constant.all() else 2
+            observed = found.loc[~found.full_all_missing]
+            if len(observed):
+                matrix[i, j] = 1 if observed.full_constant.all() else 2
     fig, ax = plt.subplots(figsize=(10, 7), constrained_layout=True)
     ax.imshow(matrix, cmap=ListedColormap(["#e8edf1", "#f4c17b", "#8ccbd0"]), vmin=0, vmax=2)
     ax.set_xticks(range(len(FAMILIES)), FAMILIES)
@@ -160,12 +165,14 @@ def render_figures(
             ax.text(j, i, ["—", "C", "V"][int(matrix[i, j])], ha="center", va="center")
     ax.grid(False)
     ax.set_title(
-        "Metric inventory: V = varying, C = constant, — = absent\n"
+        "Metric inventory: V = varying, C = constant, — = no observations\n"
         "Component identifiers include infrastructure; this is not a health map."
     )
     save("04_metric_inventory", fig)
 
     selected = stats["standardized_median_change"].abs().dropna().nlargest(10).index
+    if not len(selected):
+        selected = stats.index[:10]
     fig, axes = plt.subplots(1, 2, figsize=(16, 8), constrained_layout=True)
     for ax, period, title in zip(
         axes,
@@ -187,18 +194,18 @@ def render_figures(
 
     pivot = result.sensitivity.pivot(
         index="metric", columns="window_minutes", values="standardized_median_change"
-    ).loc[top]
+    ).loc[top or selected.tolist()]
     transformed = np.sign(pivot) * np.log10(1 + pivot.abs())
     fig, ax = plt.subplots(figsize=(10, 5), constrained_layout=True)
     image = ax.imshow(transformed, aspect="auto", cmap="RdBu_r", vmin=-3, vmax=3)
-    ax.set_yticks(range(len(top)), top)
+    ax.set_yticks(range(len(pivot)), pivot.index)
     ax.set_xticks(range(len(pivot.columns)), [f"{n} minutes" for n in pivot.columns])
-    for i in range(len(top)):
+    for i in range(len(pivot)):
         for j in range(len(pivot.columns)):
             ax.text(
                 j,
                 i,
-                f"{pivot.iloc[i, j]:.2f}",
+                f"{pivot.iloc[i, j]:.2f}" if pd.notna(pivot.iloc[i, j]) else "—",
                 ha="center",
                 va="center",
                 color="white" if abs(transformed.iloc[i, j]) > 1.7 else "#142c42",
@@ -224,6 +231,8 @@ def render_figures(
 
     for family in FAMILIES:
         names = stats.loc[stats.family.eq(family)].sort_values("component").index
+        if names.empty:
+            continue
         rows = (len(names) + 2) // 3
         fig, axes = plt.subplots(
             rows, 3, figsize=(15, rows * 2.6), squeeze=False, constrained_layout=True
@@ -243,8 +252,17 @@ def render_figures(
 def narrative(result: IncidentEDA) -> list[str]:
     """Generate measured descriptive findings, without assigning causal rankings."""
     stats = result.statistics
-    top_metric = stats.standardized_median_change.abs().idxmax()
-    top = stats.loc[top_metric]
+    shifts = stats.standardized_median_change.abs().dropna()
+    top_metric = shifts.idxmax() if len(shifts) else None
+    shift_description = "No metric had enough variation and coverage for a standardized shift."
+    if top_metric is not None:
+        top = stats.loc[top_metric]
+        shift_description = (
+            f"{top_metric} had the largest absolute standardized median shift. Its median "
+            f"changed from {top.pre_median:.6g} to {top.post_median:.6g} in the matched "
+            f"{result.window_minutes}-minute windows (raw difference {top.median_change:.6g})."
+        )
+    durations = ", ".join(str(n) for n in result.sensitivity.window_minutes.unique())
     constant_names = ", ".join(stats.index[stats.full_constant])
     baseline_constant = stats.index[stats.scale_policy.eq("constant_reference")].tolist()
     error_names = stats.index[stats.family.eq("error")]
@@ -253,13 +271,8 @@ def narrative(result: IncidentEDA) -> list[str]:
     findings = [
         f"The analysed incident contains {len(result.frame):,} timestamps and "
         f"{len(stats)} metrics. Missing measurements: {int(stats.full_missing_count.sum())}.",
-        f"Largest absolute standardized median shift: {top_metric}. Its recorded median "
-        f"changes from {top.pre_median:.6g} to {top.post_median:.6g} in the matched "
-        f"{result.window_minutes}-minute windows (raw difference {top.median_change:.6g}). "
-        "This is a descriptive metric ordering, not a validated service/root-cause ranking.",
-        "Three-period sensitivity tables use independently calculated 5-, 10-, and "
-        "20-minute reference scales; inspect consistency rather than selecting the "
-        "window that makes the labelled fault look strongest.",
+        shift_description,
+        f"Each available comparison window ({durations} minutes) uses its own reference scale.",
         f"Constant over the full recording: {constant_names}. "
         "Do not remove these features globally based on one development incident.",
         f"Constant or numerically constant in the recent reference: {len(baseline_constant)} "
@@ -273,9 +286,11 @@ def narrative(result: IncidentEDA) -> list[str]:
         f"Across available error metrics, nonzero timestamp/metric cells occur "
         f"{int(pre_all.ne(0).where(pre_all.notna(), False).sum().sum())} times before and "
         f"{int(post_all.ne(0).where(post_all.notna(), False).sum().sum())} times at/after "
-        "injection over the full recording. Error activity is not exclusive to the fault period.",
+        "injection over the full recording.",
     ]
-    latency = stats.loc[stats.family.eq("latency")]
+    latency = stats.loc[stats.family.eq("latency")].dropna(
+        subset=["relative_median_change_percent"]
+    )
     if len(latency):
         largest = latency.relative_median_change_percent.abs().idxmax()
         row = latency.loc[largest]
@@ -296,8 +311,10 @@ def narrative(result: IncidentEDA) -> list[str]:
                     else "This is within-recording uncertainty, not evidence of causation."
                 )
             )
-    earliest = result.frame.iloc[:60]
-    if top_metric.endswith("_cpu"):
+    earliest = result.frame.loc[
+        result.frame.index < result.frame.index.min() + pd.Timedelta("1min")
+    ]
+    if top_metric and top_metric.endswith("_cpu"):
         findings.append(
             f"The first recorded minute already contains a maximum {top_metric} value of "
             f"{earliest[top_metric].max():.6g}, before the labelled injection. "
@@ -347,8 +364,8 @@ def write_html_report(
         "06_window_sensitivity": "A sensitivity analysis of effect descriptors, "
         "not a hyperparameter "
         "search or a measure of diagnostic accuracy.",
-        "07_benchmark_coverage": "Counts come from the local case catalogue. Telemetry from "
-        "the remaining 734 incidents was not downloaded or analysed.",
+        "07_benchmark_coverage": "Counts come from the local case catalogue. "
+        "This analysis uses measurements from one development incident.",
     }
     primary_columns = [
         "component",
@@ -371,6 +388,7 @@ def write_html_report(
         + image(f"atlas_{family}", "Original recorded measurements; no smoothing or imputation.")
         + "</details>"
         for family in FAMILIES
+        if f"atlas_{family}" in figures
     )
     source = html.escape(provenance["dataset_revision"])
     content = """<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -410,8 +428,8 @@ a{color:#126a80}@media(max-width:700px){main{margin:0;padding:18px}}
         f"<h2>Measured findings</h2><ul>{bullets}</ul>"
         "<h2>Plots and interpretation</h2>"
         + figure_content
-        + "<h2>Block-based uncertainty</h2><p>Raw median differences for six metrics selected "
-        f"by observed shift. {result.bootstrap_reps} moving-block draws, "
+        + f"<h2>Block-based uncertainty</h2><p>Raw median differences for {len(top)} metrics "
+        f"selected by observed shift. {result.bootstrap_reps} moving-block draws, "
         f"{result.block_rows} recorded rows per block, seed {result.seed}. "
         "Intervals describe within-incident variation and are exploratory after metric selection. "
         "They are not confidence in a root cause or generalization across incidents.</p>"

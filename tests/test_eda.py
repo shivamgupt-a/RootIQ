@@ -5,11 +5,13 @@ import pandas as pd
 import pytest
 
 from rootiq.eda.analysis import (
+    analyse_incident,
     bootstrap_median_change,
     reference_scale,
     split_windows,
     window_statistics,
 )
+from rootiq.eda.report import narrative
 
 
 def test_windows_have_no_boundary_overlap() -> None:
@@ -63,3 +65,15 @@ def test_incomplete_comparison_window_is_rejected() -> None:
     frame = pd.DataFrame({"service_cpu": np.arange(len(index))}, index=index)
     with pytest.raises(ValueError, match="complete windows"):
         split_windows(frame, index[60], 2)
+
+
+def test_short_recording_with_nullable_or_constant_features():
+    times = pd.date_range("2025-01-01", periods=721, freq="s", tz="UTC")
+    frame = pd.DataFrame({"cart_cpu": 0, "cart_latency": 0}, index=times, dtype="Int64")
+    frame.loc[times[:360], "cart_latency"] = pd.NA
+    result = analyse_incident(frame, times[360], window_minutes=5, bootstrap_reps=50)
+    assert result.sensitivity.window_minutes.unique().tolist() == [5]
+    latency = result.statistics.loc["cart_latency"]
+    assert pd.isna(latency.post_outside_reference_p01_p99_fraction)
+    assert pd.isna(latency.bootstrap_delta_ci_low)
+    assert any("No metric" in line for line in narrative(result))

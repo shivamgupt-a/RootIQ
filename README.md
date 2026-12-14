@@ -4,19 +4,51 @@ Evidence-based root-cause investigation for recorded microservice incidents.
 
 ## Current milestone
 
-Dataset foundation, executed EDA, and a reusable statistical anomaly/ranking
-baseline. Six development incidents cover five RE1 Online Boutique fault categories.
-A frozen scenario-group split now separates training, validation, and test.
-Held-out evaluation, Isolation Forest, graph diagnosis, API, and dashboard remain
-future milestones.
+RootIQ compares statistical detection and service-level Isolation Forest on all
+75 RE1 Online Boutique training incidents. A frozen split keeps the five repetitions
+of each service/fault scenario together. The next milestone is validation.
 
 The first real incident has been prepared and inspected: 4,201 timestamps, 49
 metric columns, and a 70-minute observation window. See the measured
 [dataset audit](docs/dataset_audit.md) and its exact acquisition fallback.
 
+For a fresh checkout, follow [Windows setup](#windows-setup) and prepare the
+initial incident first. Then run the development download, split creation and
+training download in that order. Each HTML report is generated locally.
+
+## Training comparison
+
+Both methods learn from four minutes of each incident's own history. The harness
+supplies the injection time and checks a separate minute before the fault.
+
+| Training measure | Statistical | Isolation Forest |
+| --- | ---: | ---: |
+| Injected service ranked first | 53/75 | 37/75 |
+| Injected service in top three | 71/75 | 63/75 |
+| Mean reciprocal rank | 0.814 | 0.685 |
+| Pre-injection checks with alerts | 64/75 | 67/75 |
+
+Isolation Forest ranked the source first in 7 of 15 packet-loss incidents, compared
+with 4 for the statistical detector. Both methods frequently alerted before
+injection. These results describe the 15 training scenarios under fixed settings.
+See the [comparison protocol](docs/scenario_split.md#training-comparison).
+
+After preparing the development set and freezing the split, run these commands
+from RootIQ. The locked environment includes scikit-learn. The first command
+downloads missing training metrics and refreshes the local split audit.
+
+```powershell
+.\scripts\download_training_set.ps1
+.\.venv\Scripts\python.exe -B scripts/prepare_training_set.py --verify-only
+.\.venv\Scripts\python.exe -B scripts/run_training_comparison.py
+```
+
+Open `reports/generated/training_comparison/index.html` locally for results by
+fault, paired scenario bootstrap intervals and links to the underlying records.
+
 ## Statistical detection and service ranking
 
-Open the executed [baseline report](reports/generated/statistical_baseline/index.html).
+Open `reports/generated/statistical_baseline/index.html` after running the baseline.
 The detector fits past reference bins, requires persistent deviations, preserves
 missingness, handles constant-reference changes separately, and exports evidence
 and reusable JSON reference states. It receives telemetry only, never labels.
@@ -50,9 +82,9 @@ incidents (15/5/5 scenario groups). Every repetition and derived window of a
 service/fault scenario stays together. All six inspected scenarios are training-only.
 All partitions retain all five services and fault categories.
 
-Open the [split audit](reports/generated/scenario_split/index.html) or read the
+Open `reports/generated/scenario_split/index.html` locally or read the
 [protocol guide](docs/scenario_split.md). Assignments are private; public reports
-contain aggregate counts. Only six training incidents have telemetry locally.
+contain aggregate counts. All 75 training incidents have verified blind copies.
 Validation and test telemetry have not been downloaded or opened.
 
 ```powershell
@@ -65,7 +97,7 @@ training membership before opening incident telemetry.
 
 ## Exploratory data analysis
 
-Open the executed [EDA report](reports/generated/eda_initial/index.html) locally.
+Open `reports/generated/eda_initial/index.html` locally.
 It includes a searchable metric table, 12 figures, 9 downloadable CSV tables,
 5/10/20-minute sensitivity comparisons, and moving-block uncertainty intervals.
 The report describes one development incident; catalogue-wide counts are metadata
@@ -96,8 +128,8 @@ py -3.12 -m venv .venv
 ## Prepare and inspect one development incident
 
 ```powershell
-.venv\Scripts\python.exe scripts/download_initial_data.py
-.venv\Scripts\python.exe scripts/inspect_initial_data.py
+.\.venv\Scripts\python.exe -B scripts/download_initial_data.py --revision 8b6c06a7a15bcecdbf70b611a13b789c5925dc17
+.\.venv\Scripts\python.exe -B scripts/inspect_initial_data.py
 ```
 
 Only the case index and one incident's metrics/onset file are downloaded.
@@ -109,7 +141,7 @@ host, use the explicit native transport (HTTP/1.1 with TLS 1.2 for compatibility
 certificate verification remains enabled):
 
 ```powershell
-.venv\Scripts\python.exe scripts/download_initial_data.py --transport curl
+.\.venv\Scripts\python.exe -B scripts/download_initial_data.py --transport curl --revision 8b6c06a7a15bcecdbf70b611a13b789c5925dc17
 ```
 
 On this machine, direct curl transfers succeeded while Python-launched HTTP
@@ -144,9 +176,9 @@ dependency relationships and temporal precedence do not establish causation.
 ## Learning task
 
 See [the first data exercise](docs/first_data_exercise.md) and the EDA report.
-The next milestone is acquiring training incidents under the frozen assignment
-and comparing a classical multivariate detector. Use validation for model and
-threshold selection, and keep test scenarios untouched until final evaluation.
+Compare the number of pre-injection checks with alerts and the number of alerted
+bins. Explain how a method can alert in more checks but fewer bins. The next
+experiment will use validation to select settings with an explicit alert budget.
 
 ## Sources
 
