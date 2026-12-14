@@ -22,13 +22,15 @@ CONFIGS = (
 )
 
 
-def validation_assignment(split):
-    cases = [row for row in split["assignments"] if row["partition"] == "validation"]
+def holdout_assignments(split, partition):
+    if partition not in {"validation", "test"}:
+        raise ValueError("Expected a holdout partition.")
+    cases = [row for row in split["assignments"] if row["partition"] == partition]
     names = [row["source_case"] for row in cases]
     if len(set(names)) != len(names) or len(names) != 25:
-        raise ValueError("Expected 25 unique validation assignments.")
+        raise ValueError(f"Expected 25 unique {partition} assignments.")
     if any(not re.fullmatch(r"re1ob_[a-z0-9]+_[a-z]+_[1-5]", name) for name in names):
-        raise ValueError("Invalid validation source case path.")
+        raise ValueError(f"Invalid {partition} source case path.")
     return cases
 
 
@@ -36,7 +38,7 @@ def validation_plan(root, *, freeze=False):
     split = verified_project_split(root)
     if not re.fullmatch(r"[a-f0-9]{40}", split["dataset_revision"]):
         raise ValueError("Expected a pinned dataset revision.")
-    cases = validation_assignment(split)
+    cases = holdout_assignments(split, "validation")
     plan = {
         "dataset_revision": split["dataset_revision"],
         "split_sha256": digest(root / "data/private/splits/re1_ob_v1.json"),
@@ -56,34 +58,53 @@ def validation_plan(root, *, freeze=False):
 
 
 def prepare(root, plan, assignments, *, verify_only=False):
+    return prepare_holdout(
+        root, plan, assignments, "validation", PLAN_PATH, verify_only=verify_only
+    )
+
+
+def prepare_holdout(root, plan, assignments, partition, plan_path, *, verify_only=False):
     names = {case["source_case"] for case in assignments}
     split = verified_project_split(root)
-    if assignments != validation_assignment(split):
-        raise ValueError("Validation preparation requires the exact validation assignments.")
-    path = root / REGISTRY_PATH
-    ids_path = root / "data/private/validation_ids.json"
+    if (
+        assignments != holdout_assignments(split, partition)
+        or plan != read_json(root / plan_path)
+        or plan["dataset_revision"] != split["dataset_revision"]
+        or plan["split_sha256"] != digest(root / "data/private/splits/re1_ob_v1.json")
+    ):
+        raise ValueError(f"Preparation requires the frozen plan and exact {partition} assignments.")
+    path = root / f"data/private/{partition}_set.json"
+    ids_path = root / f"data/private/{partition}_ids.json"
     old = read_json(path) if path.exists() or verify_only else None
     ids = (
         read_json(ids_path)
         if ids_path.exists() or old is not None
         else publish_json(ids_path, {name: f"inc_{uuid4().hex}" for name in sorted(names)})
     )
-    train = read_json(root / "data/private/training_set.json")
-    train_ids = {case["incident_id"] for case in train["cases"]}
+    prior = ["training"] if partition == "validation" else ["training", "validation"]
+    prior_ids, prior_hashes = set(), set()
+    for earlier in prior:
+        registry = read_json(root / f"data/private/{earlier}_set.json")
+        prior_ids.update(case["incident_id"] for case in registry["cases"])
+        prior_hashes.update(
+            value for key, value in registry["file_sha256"].items() if "/raw/" in key
+        )
     if (
         set(ids) != names
         or len(set(ids.values())) != len(names)
-        or train_ids.intersection(ids.values())
+        or prior_ids.intersection(ids.values())
         or any(not re.fullmatch(r"inc_[a-f0-9]{32}", value) for value in ids.values())
     ):
-        raise ValueError("Invalid validation incident IDs.")
-    plan_sha256 = digest(root / PLAN_PATH)
+        raise ValueError(f"Invalid {partition} incident IDs.")
+    plan_sha256 = digest(root / plan_path)
     if old is not None and (
         old["plan_sha256"] != plan_sha256
-        or old["purpose"] != "validation_only"
+        or old["purpose"] != f"{partition}_only"
         or {case["source_case"]: case["incident_id"] for case in old["cases"]} != ids
     ):
-        raise ValueError("Validation registry disagrees with the plan or incident IDs.")
+        raise ValueError(
+            f"{partition.capitalize()} registry disagrees with the plan or incident IDs."
+        )
 
     catalogue = pd.read_parquet(root / "data/private/raw/cases.parquet").set_index("case")
     cases, hashes = [], {}
@@ -120,7 +141,7 @@ def prepare(root, plan, assignments, *, verify_only=False):
             if not manifest.exists():
                 publish_json(manifest, metadata)
         if read_json(manifest) != metadata:
-            raise ValueError("Unexpected metadata on blind validation incident.")
+            raise ValueError(f"Unexpected metadata on blind {partition} incident.")
         pd.testing.assert_frame_equal(frame, load_metrics(metrics))
         hashes.update(
             {
@@ -134,12 +155,11 @@ def prepare(root, plan, assignments, *, verify_only=False):
         )
         cases.append({**assignment, "incident_id": identifier, "inject_time": int(row.inject_time)})
 
-    train_hashes = {value for key, value in train["file_sha256"].items() if "/raw/" in key}
     raw_hashes = [value for key, value in hashes.items() if "/raw/" in key]
-    if len(set(raw_hashes)) != len(names) or train_hashes.intersection(raw_hashes):
-        raise ValueError("Duplicate source measurements in training or validation.")
+    if len(set(raw_hashes)) != len(names) or prior_hashes.intersection(raw_hashes):
+        raise ValueError(f"Duplicate source measurements found in {partition} preparation.")
     registry = {
-        "purpose": "validation_only",
+        "purpose": f"{partition}_only",
         "dataset_revision": plan["dataset_revision"],
         "split_sha256": plan["split_sha256"],
         "plan_sha256": plan_sha256,
@@ -147,8 +167,8 @@ def prepare(root, plan, assignments, *, verify_only=False):
         "file_sha256": hashes,
     }
     if (old if old is not None else publish_json(path, registry)) != registry:
-        raise ValueError("Prepared validation files differ from the verified registry.")
-    print(f"Verified {len(cases)} validation incidents and {len(hashes)} file hashes.", flush=True)
+        raise ValueError(f"Prepared {partition} files differ from the verified registry.")
+    print(f"Verified {len(cases)} {partition} incidents and {len(hashes)} file hashes.", flush=True)
     return registry
 
 

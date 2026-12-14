@@ -8,6 +8,7 @@ RootIQ compares statistical detection and service-level Isolation Forest on all
 75 RE1 Online Boutique training incidents. A frozen split keeps the five repetitions
 of each service/fault scenario together. The validation stage compares detector
 settings on 25 additional incidents and freezes one setting for final evaluation.
+The final test evaluation covers the 25 incidents in the reserved partition.
 
 The first real incident has been prepared and inspected: 4,201 timestamps, 49
 metric columns, and a 70-minute observation window. See the measured
@@ -69,6 +70,30 @@ Open `reports/generated/validation_selection/index.html` after the run. The
 settings and selection provenance are saved under `data/private/splits/`.
 See the [validation protocol](docs/scenario_split.md#validation-selection).
 
+## Final test evaluation
+
+After validation selection, freeze the final plan and prepare the test partition.
+The evaluation uses the statistical settings chosen on validation and the original
+statistical baseline. Both use the known injection time to align windows.
+
+```powershell
+.\.venv\Scripts\python.exe -B scripts/prepare_test_set.py --freeze-plan
+.\scripts\download_training_set.ps1 -Partition Test
+.\.venv\Scripts\python.exe -B scripts/run_test_evaluation.py
+```
+
+| Test measure | Default statistical | Selected statistical |
+| --- | ---: | ---: |
+| Injected service ranked first | 19/25 | 19/25 |
+| Injected service in top three | 25/25 | 25/25 |
+| Mean reciprocal rank | 0.880 | 0.880 |
+| Pre-injection checks with alerts | 21/25 | 8/25 |
+| Pre-injection bins with alerts | 152/275 | 30/275 |
+
+These results cover five held-out service and fault combinations. Open
+`reports/generated/test_evaluation/index.html` for scenario results, first-place
+misses and input provenance.
+
 ## Statistical detection and service ranking
 
 Open `reports/generated/statistical_baseline/index.html` after running the baseline.
@@ -108,8 +133,7 @@ All partitions retain all five services and fault categories.
 Open `reports/generated/scenario_split/index.html` locally or read the
 [protocol guide](docs/scenario_split.md). Assignments are private; public reports
 contain aggregate counts. All 75 training incidents have verified blind copies.
-All 25 validation incidents have verified blind copies. The test split is reserved
-for final evaluation.
+All 25 validation incidents and 25 test incidents have verified blind copies.
 
 ```powershell
 .venv\Scripts\python.exe -B scripts/create_scenario_split.py --verify-only

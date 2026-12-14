@@ -111,19 +111,21 @@ def main() -> None:
         ):
             raise ValueError("Training registry disagrees with the frozen assignment.")
         available.update(registered)
-    validation_path = PRIVATE / "validation_set.json"
-    if validation_path.exists():
-        validation = json.loads(validation_path.read_text(encoding="utf-8"))
-        registered = [case["source_case"] for case in validation["cases"]]
-        expected = set(assignment.loc[assignment.partition.eq("validation"), "source_case"])
+    for partition in ("validation", "test"):
+        registry_path = PRIVATE / f"{partition}_set.json"
+        if not registry_path.exists():
+            continue
+        holdout = json.loads(registry_path.read_text(encoding="utf-8"))
+        registered = [case["source_case"] for case in holdout["cases"]]
+        expected = set(assignment.loc[assignment.partition.eq(partition), "source_case"])
         if (
-            validation["purpose"] != "validation_only"
-            or validation["split_sha256"] != checksum(SPLIT_PATH)
-            or validation["dataset_revision"] != manifest["dataset_revision"]
+            holdout["purpose"] != f"{partition}_only"
+            or holdout["split_sha256"] != checksum(SPLIT_PATH)
+            or holdout["dataset_revision"] != manifest["dataset_revision"]
             or len(registered) != len(expected)
             or set(registered) != expected
         ):
-            raise ValueError("Validation registry disagrees with the frozen assignment.")
+            raise ValueError(f"{partition.capitalize()} registry disagrees with the frozen split.")
         available.update(registered)
     counts = []
     for partition in ("train", "validation", "test"):

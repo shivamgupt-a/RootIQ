@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Training', 'Validation')]
+    [ValidateSet('Training', 'Validation', 'Test')]
     [string]$Partition = 'Training'
 )
 

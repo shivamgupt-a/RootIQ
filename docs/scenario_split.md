@@ -17,7 +17,7 @@ No baseline settings or predictions were changed during split construction.
 | --- | ---: | ---: | ---: |
 | Training | 15 | 75 | 75 |
 | Validation | 5 | 25 | 25 |
-| Test | 5 | 25 | 0 |
+| Test | 5 | 25 | 25 |
 
 A scenario is `(dataset, root-cause service, fault category)`. The inspected RE1-OB
 catalogue has five services, five fault categories, and five repetitions for each
@@ -27,7 +27,7 @@ later extracted from those incidents must inherit that partition.
 The six previously inspected scenarios and all their repetitions are forced into
 training. The full training registry reuses the original six incident IDs and
 adds 69 new blind copies. The validation registry holds 25 further incidents.
-The test partition contains metadata only.
+The test registry holds the 25 incidents scored under the frozen final plan.
 
 Every partition covers all five services and fault categories. Training contains
 three scenarios per service and three per fault; validation/test each contain one.
@@ -177,6 +177,29 @@ with alerts dropped from 23 to 9, and alerted bins fell from 170 to 43 out of 27
 Mean reciprocal rank moved from 0.847 to 0.835. The selected detector met the
 alert budget and the top-three floor. All six Isolation Forest candidates fell
 below that floor of 18 top-three hits.
+
+## Final test evaluation
+
+The final plan fixes the validation-selected statistical detector and the original
+statistical settings as a paired comparator. Both use the known-onset windows
+and the same candidates and data coverage. The test command verifies its source
+files, frozen split, plan and selected settings before scoring.
+
+The runner saves all blind predictions before joining the injected service labels.
+Subsequent runs regenerate the report from the saved predictions. The aggregate
+results cover 25 incidents in five held-out service and fault combinations. The
+scenario table shows how results vary across the five groups. Alert counts concern
+the minute before injection in each recording.
+
+Both settings ranked the injected service first in 19 of 25 cases and second
+in six, for a mean reciprocal rank of 0.880. The selected setting alerted in 8
+pre-injection checks and 30 of 275 bins. The original settings alerted in 21
+checks and 152 bins. The selected setting met the budget of 10 checks.
+
+`checkoutservice` ranked ahead of the injected service in four adservice delay
+incidents and two currencyservice disk incidents. The other three scenarios
+each had five first-place diagnoses. These patterns motivate examining
+dependency and timing evidence in later experiments using development data.
 
 ## Learning task
 
