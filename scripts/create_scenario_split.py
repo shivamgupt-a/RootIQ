@@ -111,6 +111,20 @@ def main() -> None:
         ):
             raise ValueError("Training registry disagrees with the frozen assignment.")
         available.update(registered)
+    validation_path = PRIVATE / "validation_set.json"
+    if validation_path.exists():
+        validation = json.loads(validation_path.read_text(encoding="utf-8"))
+        registered = [case["source_case"] for case in validation["cases"]]
+        expected = set(assignment.loc[assignment.partition.eq("validation"), "source_case"])
+        if (
+            validation["purpose"] != "validation_only"
+            or validation["split_sha256"] != checksum(SPLIT_PATH)
+            or validation["dataset_revision"] != manifest["dataset_revision"]
+            or len(registered) != len(expected)
+            or set(registered) != expected
+        ):
+            raise ValueError("Validation registry disagrees with the frozen assignment.")
+        available.update(registered)
     counts = []
     for partition in ("train", "validation", "test"):
         selected = assignment.loc[assignment.partition.eq(partition)]
@@ -181,7 +195,7 @@ def main() -> None:
             "five repetitions per scenario. "
             "The six inspected scenarios are reserved for training.</p>"
             '<div class="scroll">' + table + "</div>"
-            f"<p>The private registry lists {len(available)} blind training incidents. "
+            f"<p>The private registries list {len(available)} blind incidents. "
             "The raw column counts local measurement files. Experiment reports track "
             "which incidents each method scored.</p>"
             "<h2>What this tests</h2><p>Validation and test hold out service/fault combinations "
@@ -201,7 +215,7 @@ def main() -> None:
         (output / "index.html").write_text(page, encoding="utf-8")
     print(pd.DataFrame(counts).to_string(index=False))
     print(f"Frozen manifest verified: {SPLIT_PATH}")
-    print("No held-out telemetry was opened, and no model was fitted or tuned.")
+    print("This audit reads catalogue and registry metadata only.")
 
 
 if __name__ == "__main__":

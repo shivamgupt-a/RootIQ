@@ -6,7 +6,8 @@ Evidence-based root-cause investigation for recorded microservice incidents.
 
 RootIQ compares statistical detection and service-level Isolation Forest on all
 75 RE1 Online Boutique training incidents. A frozen split keeps the five repetitions
-of each service/fault scenario together. The next milestone is validation.
+of each service/fault scenario together. The validation stage compares detector
+settings on 25 additional incidents and freezes one setting for final evaluation.
 
 The first real incident has been prepared and inspected: 4,201 timestamps, 49
 metric columns, and a 70-minute observation window. See the measured
@@ -45,6 +46,28 @@ downloads missing training metrics and refreshes the local split audit.
 
 Open `reports/generated/training_comparison/index.html` locally for results by
 fault, paired scenario bootstrap intervals and links to the underlying records.
+
+## Validation and detector selection
+
+The selection rule and 12 candidate configurations were recorded before downloading
+validation telemetry. The budget is 10 of 25 pre-injection checks with alerts.
+Candidates must finish within three top-three hits of the default statistical
+detector. The validation report records whether the chosen configuration met both
+conditions.
+
+The selected statistical threshold of 12 and six-bin persistence reduced
+pre-injection checks with alerts from 23 to 9. Both the default and the selected
+configuration ranked the injected service first in 20 of 25 validation incidents.
+
+```powershell
+.\.venv\Scripts\python.exe -B scripts/prepare_validation_set.py --freeze-plan
+.\scripts\download_training_set.ps1 -Partition Validation
+.\.venv\Scripts\python.exe -B scripts/run_validation_selection.py
+```
+
+Open `reports/generated/validation_selection/index.html` after the run. The
+settings and selection provenance are saved under `data/private/splits/`.
+See the [validation protocol](docs/scenario_split.md#validation-selection).
 
 ## Statistical detection and service ranking
 
@@ -85,7 +108,8 @@ All partitions retain all five services and fault categories.
 Open `reports/generated/scenario_split/index.html` locally or read the
 [protocol guide](docs/scenario_split.md). Assignments are private; public reports
 contain aggregate counts. All 75 training incidents have verified blind copies.
-Validation and test telemetry have not been downloaded or opened.
+All 25 validation incidents have verified blind copies. The test split is reserved
+for final evaluation.
 
 ```powershell
 .venv\Scripts\python.exe -B scripts/create_scenario_split.py --verify-only
@@ -178,7 +202,8 @@ dependency relationships and temporal precedence do not establish causation.
 See [the first data exercise](docs/first_data_exercise.md) and the EDA report.
 Compare the number of pre-injection checks with alerts and the number of alerted
 bins. Explain how a method can alert in more checks but fewer bins. The next
-experiment will use validation to select settings with an explicit alert budget.
+validation report shows how higher thresholds and longer persistence trade
+pre-injection alerts against diagnostic ranking.
 
 ## Sources
 

@@ -1,11 +1,16 @@
-# Fetch metrics only. The pinned catalogue already supplies the injection timestamps.
+param(
+    [ValidateSet('Training', 'Validation')]
+    [string]$Partition = 'Training'
+)
+
+# Fetch metrics for one verified partition. The pinned catalogue supplies injection times.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $project = (Resolve-Path -LiteralPath (Split-Path -Parent $PSScriptRoot)).Path
 $python = Join-Path $project '.venv\Scripts\python.exe'
-$prepare = Join-Path $PSScriptRoot 'prepare_training_set.py'
+$prepare = Join-Path $PSScriptRoot "prepare_$($Partition.ToLowerInvariant())_set.py"
 $json = & $python -B $prepare --download-plan
-if ($LASTEXITCODE -ne 0) { throw 'Training split verification failed.' }
+if ($LASTEXITCODE -ne 0) { throw "$Partition split verification failed." }
 $plan = $json | ConvertFrom-Json
 $count = 0
 foreach ($name in $plan.source_cases) {
@@ -32,12 +37,12 @@ foreach ($name in $plan.source_cases) {
         }
         if (-not (Test-Path -LiteralPath $dest)) { [IO.File]::Move($part, $dest) }
         $count++
-        if (($count % 10) -eq 0) { Write-Output "Downloaded $count additional training files." }
+        if (($count % 5) -eq 0) { Write-Output "Downloaded $count $Partition files." }
     } finally {
         if (Test-Path -LiteralPath $part) { Remove-Item -LiteralPath $part }
     }
 }
 & $python -B $prepare
-if ($LASTEXITCODE -ne 0) { throw 'Training preparation failed.' }
+if ($LASTEXITCODE -ne 0) { throw "$Partition preparation failed." }
 & $python -B (Join-Path $PSScriptRoot 'create_scenario_split.py')
 if ($LASTEXITCODE -ne 0) { throw 'Split audit refresh failed.' }

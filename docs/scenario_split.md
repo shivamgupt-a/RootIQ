@@ -16,7 +16,7 @@ No baseline settings or predictions were changed during split construction.
 | Partition | Scenario groups | Catalogue incidents | Registered local telemetry |
 | --- | ---: | ---: | ---: |
 | Training | 15 | 75 | 75 |
-| Validation | 5 | 25 | 0 |
+| Validation | 5 | 25 | 25 |
 | Test | 5 | 25 | 0 |
 
 A scenario is `(dataset, root-cause service, fault category)`. The inspected RE1-OB
@@ -26,7 +26,8 @@ later extracted from those incidents must inherit that partition.
 
 The six previously inspected scenarios and all their repetitions are forced into
 training. The full training registry reuses the original six incident IDs and
-adds 69 new blind copies. The validation and test partitions contain metadata only.
+adds 69 new blind copies. The validation registry holds 25 further incidents.
+The test partition contains metadata only.
 
 Every partition covers all five services and fault categories. Training contains
 three scenarios per service and three per fault; validation/test each contain one.
@@ -143,11 +144,39 @@ Isolation Forest flagged 372 bins across 67 checks. A method can alert in more
 incidents while spending fewer bins in an alert state. Adjacent bins are dependent,
 and the dataset supplies no per-bin labels for natural background anomalies.
 
-## Next experiment
+## Validation selection
 
-Define a small candidate set, the alert budget and the selection rule before
-accessing validation telemetry. Apply the same past-reference protocol to both
-methods. Freeze the chosen method before the single final test run.
+`configs/validation_selection.json` defines six settings per detector. It varies
+the robust deviation cutoff for statistical detection, the reference-score
+quantile for Isolation Forest, and persistence for both. The plan was frozen
+before the first validation transfer. The downloader resolves its case list
+from the validation partition. Preparation verifies source and blind equality,
+catalogue coverage, split membership, and distinct file hashes across training
+and validation.
+
+Both methods retain the training experiment windows. The pre-injection alert
+budget permits alerts in at most 10 of the 25 one-minute checks. This is an
+experimental budget chosen for this comparison. It is measured in alerting
+checks because many adjacent bins describe the same episode. Eligibility also
+requires a top-three hit count within three incidents of the default statistical
+method. Among eligible candidates, selection prioritizes top-one hits, followed
+by MRR, alerting checks, alerted bins, and candidate ID. If none fits the alert
+budget, the fallback prioritizes the fewest alerting checks while preserving the
+top-three floor, using bins, top-one hits, MRR, and ID to resolve ties.
+
+The selected configuration and the scoring source hashes are saved in
+`data/private/splits/selected_detector_v1.json`. This file gives the final
+test runner the frozen parameters. Validation performance comes from five
+scenarios and reflects the selection procedure.
+
+The selected statistical detector uses a robust deviation threshold of 12 and
+requires six consecutive five-second bins (30 seconds of sustained evidence).
+The default used a threshold of 5 and three bins. Both ranked the injected service
+first in 20 of 25 incidents and in the top three in 21 of 25. Pre-injection checks
+with alerts dropped from 23 to 9, and alerted bins fell from 170 to 43 out of 275.
+Mean reciprocal rank moved from 0.847 to 0.835. The selected detector met the
+alert budget and the top-three floor. All six Isolation Forest candidates fell
+below that floor of 18 top-three hits.
 
 ## Learning task
 

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "alert_budget_fraction": 0.4,
+  "max_top3_hits_lost_vs_default_statistical": 3,
+  "operating_points": [
+    {"id": "default", "threshold": 5, "reference_quantile": 0.95, "persistence_bins": 3},
+    {"id": "higher_threshold", "threshold": 12, "reference_quantile": 0.97, "persistence_bins": 3},
+    {"id": "six_bins", "threshold": 12, "reference_quantile": 0.98, "persistence_bins": 6},
+    {"id": "six_bins_high", "threshold": 25, "reference_quantile": 0.99, "persistence_bins": 6},
+    {"id": "eight_bins", "threshold": 25, "reference_quantile": 0.99, "persistence_bins": 8},
+    {"id": "eight_bins_high", "threshold": 50, "reference_quantile": 0.995, "persistence_bins": 8}
+  ]
+}
