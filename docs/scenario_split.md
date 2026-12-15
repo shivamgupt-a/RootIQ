@@ -44,8 +44,8 @@ generalization. Other RCAEval datasets require their own declared protocols.
 ## Reproducibility
 
 ```powershell
-.venv\Scripts\python.exe -B scripts/create_scenario_split.py
-.venv\Scripts\python.exe -B scripts/create_scenario_split.py --verify-only
+.\.venv\Scripts\python.exe -B scripts/create_scenario_split.py
+.\.venv\Scripts\python.exe -B scripts/create_scenario_split.py --verify-only
 ```
 
 The algorithm considers balanced service/fault matchings and orders them using

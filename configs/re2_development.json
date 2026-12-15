@@ -1,0 +1,9 @@
+{
+  "dataset": "RE2-OB",
+  "repetition": 1,
+  "scenarios": [
+    {"service": "checkoutservice", "fault": "cpu"},
+    {"service": "currencyservice", "fault": "delay"},
+    {"service": "recommendationservice", "fault": "socket"}
+  ]
+}

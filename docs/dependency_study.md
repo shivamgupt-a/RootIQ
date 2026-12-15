@@ -56,6 +56,12 @@ the 75 assigned training incidents and the known-onset windows. It records blind
 rankings before joining injected-service labels. Absent or zero-evidence roots
 receive zero ranking credit.
 
+Before scoring, the runner checks the actual detector settings against the
+candidate in the frozen validation plan. When the final evaluation plan exists,
+its saved checksum also binds the selected detector file. This check reads no
+test telemetry. The [separate RE2 study](re2_evidence.md) compares reference
+edges with recorded traces without changing the RE1 ranking.
+
 ```powershell
 .\.venv\Scripts\python.exe -B scripts/run_dependency_study.py
 ```

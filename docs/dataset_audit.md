@@ -54,8 +54,8 @@ curl.exe --fail --location --http1.1 --tls-max 1.2 --output data/private/raw/cas
 curl.exe --fail --location --http1.1 --tls-max 1.2 --output data/private/raw/re1ob_adservice_cpu_1/metrics.parquet "$rootiqBase/re1ob_adservice_cpu_1/metrics.parquet"
 curl.exe --fail --location --http1.1 --tls-max 1.2 --output data/private/raw/re1ob_adservice_cpu_1/inject_time.txt "$rootiqBase/re1ob_adservice_cpu_1/inject_time.txt"
 
-.venv\Scripts\python.exe scripts/download_initial_data.py --local-only --revision $rootiqRevision
-.venv\Scripts\python.exe scripts/inspect_initial_data.py
+.\.venv\Scripts\python.exe scripts/download_initial_data.py --local-only --revision $rootiqRevision
+.\.venv\Scripts\python.exe scripts/inspect_initial_data.py
 ```
 
 Only continue to preparation after all three curl commands succeed. The local

@@ -1,25 +1,33 @@
 param(
-    [ValidateSet('Training', 'Validation', 'Test')]
+    [ValidateSet('Training', 'Validation', 'Test', 'Re2Development')]
     [string]$Partition = 'Training'
 )
 
-# Fetch metrics for one verified partition. The pinned catalogue supplies injection times.
+# Fetch the telemetry named by a verified plan. The pinned catalogue supplies injection times.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $project = (Resolve-Path -LiteralPath (Split-Path -Parent $PSScriptRoot)).Path
 $python = Join-Path $project '.venv\Scripts\python.exe'
 $prepare = Join-Path $PSScriptRoot "prepare_$($Partition.ToLowerInvariant())_set.py"
+$filenames = @('metrics.parquet')
+if ($Partition -eq 'Re2Development') {
+    $prepare = Join-Path $PSScriptRoot 'prepare_re2_development_set.py'
+    $filenames = @('metrics.parquet', 'logs.parquet', 'traces.parquet')
+}
 $json = & $python -B $prepare --download-plan
 if ($LASTEXITCODE -ne 0) { throw "$Partition split verification failed." }
 $plan = $json | ConvertFrom-Json
 $count = 0
-foreach ($name in $plan.source_cases) {
-    $dest = Join-Path $project "data\private\raw\$name\metrics.parquet"
+$transfers = foreach ($name in $plan.source_cases) {
+    foreach ($filename in $filenames) { @{ Case = $name; File = $filename } }
+}
+foreach ($item in $transfers) {
+    $dest = Join-Path $project "data\private\raw\$($item.Case)\$($item.File)"
     if (Test-Path -LiteralPath $dest -PathType Leaf) { continue }
     $parent = Split-Path -Parent $dest
     New-Item -ItemType Directory -Path $parent -Force | Out-Null
     $part = Join-Path $parent ([guid]::NewGuid().ToString('N') + '.part')
-    $url = "https://huggingface.co/datasets/phamquiluan/RCAEval/resolve/$($plan.dataset_revision)/$name/metrics.parquet"
+    $url = "https://huggingface.co/datasets/phamquiluan/RCAEval/resolve/$($plan.dataset_revision)/$($item.Case)/$($item.File)"
     try {
         for ($attempt = 1; $attempt -le 3; $attempt++) {
             try {
@@ -41,6 +49,12 @@ foreach ($name in $plan.source_cases) {
     } finally {
         if (Test-Path -LiteralPath $part) { Remove-Item -LiteralPath $part }
     }
+}
+if ($Partition -eq 'Re2Development') {
+    Write-Output "Downloaded $count new RE2 development files."
+    & $python -B $prepare --prepare
+    if ($LASTEXITCODE -ne 0) { throw 'RE2 development preparation failed.' }
+    return
 }
 & $python -B $prepare
 if ($LASTEXITCODE -ne 0) { throw "$Partition preparation failed." }

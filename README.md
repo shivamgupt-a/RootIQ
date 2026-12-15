@@ -10,6 +10,8 @@ of each service/fault scenario together. The validation stage compares detector
 settings on 25 additional incidents and freezes one setting for final evaluation.
 The final test evaluation covers the 25 incidents in the reserved partition.
 The dependency and timing study evaluates a topology-based ranking on training data.
+The [RE2 development study](docs/re2_evidence.md) checks which service calls
+appear in traces and compares logs and span durations around a known injection.
 
 The first real incident has been prepared and inspected: 4,201 timestamps, 49
 metric columns, and a 70-minute observation window. See the measured
@@ -18,6 +20,26 @@ metric columns, and a 70-minute observation window. See the measured
 For a fresh checkout, follow [Windows setup](#windows-setup) and prepare the
 initial incident first. Then run the development download, split creation and
 training download in that order. Each HTML report is generated locally.
+
+## RE2 logs and traces
+
+The three development recordings contain 464,454 log messages and 1,079,415
+spans. Five of 16 reference calls match the trace names exactly. The comparison
+finds nine matches if it treats `frontendservice` as `frontend`. This assumption
+applies only to the graph comparison. The RE1 results below remain separate.
+
+After preparing the initial incident and catalogue, run these commands from
+the RootIQ directory in PowerShell. Existing files are verified on reruns.
+
+```powershell
+.\.venv\Scripts\python.exe -B scripts/prepare_re2_development_set.py --freeze-plan
+.\scripts\download_training_set.ps1 -Partition Re2Development
+.\.venv\Scripts\python.exe -B scripts/run_re2_evidence.py
+```
+
+Open `reports/generated/re2_evidence/index.html` for the comparison. The
+[interpretation guide](docs/re2_evidence.md) explains missing evidence and
+the difference between service latency and the injected fault location.
 
 ## Training comparison
 
@@ -111,8 +133,8 @@ missingness, handles constant-reference changes separately, and exports evidence
 and reusable JSON reference states. It receives telemetry only, never labels.
 
 ```powershell
-.venv\Scripts\python.exe -B scripts/create_scenario_split.py
-.venv\Scripts\python.exe -B scripts/run_statistical_baseline.py
+.\.venv\Scripts\python.exe -B scripts/create_scenario_split.py
+.\.venv\Scripts\python.exe -B scripts/run_statistical_baseline.py
 ```
 
 Development checks place the known source first in five of six cases; the
@@ -145,7 +167,7 @@ contain aggregate counts. All 75 training incidents have verified blind copies.
 All 25 validation incidents and 25 test incidents have verified blind copies.
 
 ```powershell
-.venv\Scripts\python.exe -B scripts/create_scenario_split.py --verify-only
+.\.venv\Scripts\python.exe -B scripts/create_scenario_split.py --verify-only
 ```
 
 Reruns verify the frozen checksum and input provenance. They refuse changed seeds,
@@ -163,7 +185,7 @@ context only. No diagnostic accuracy or causal graph is inferred from this EDA.
 Regenerate it without any downloads:
 
 ```powershell
-.venv\Scripts\python.exe -B scripts/run_initial_eda.py
+.\.venv\Scripts\python.exe -B scripts/run_initial_eda.py
 ```
 
 The locked environment includes plotting dependencies. For a minimal installation,
@@ -176,10 +198,10 @@ Explicit interpreter paths avoid PowerShell activation-policy changes.
 
 ```powershell
 py -3.12 -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements-lock.txt
-.venv\Scripts\python.exe -m pip install -e ".[dev]" --no-deps
-.venv\Scripts\python.exe -m pytest
-.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]" --no-deps
+.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m ruff check .
 ```
 
 ## Prepare and inspect one development incident
@@ -206,7 +228,8 @@ transfers were reset. The audit documents direct pinned downloads followed by
 `--local-only` preparation. Once prepared, ordinary reruns need no network.
 
 - `data/private/`: source files, labels, injection time, revision, provenance.
-- `data/blind/<opaque-id>/`: metric telemetry and label-free incident metadata.
+- `data/blind/<opaque-id>/`: metrics and label-free incident metadata. RE2
+  directories also contain log fingerprints and trace spans.
 - `reports/generated/initial_data_summary.json`: measured coverage and cadence.
 
 After preparing multiple incidents, use `inspect_initial_data.py --metrics`

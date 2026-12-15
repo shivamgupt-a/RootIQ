@@ -10,7 +10,7 @@ Catalogue-wide coverage describes metadata, not measurements from all cases.
 ## Reproduce
 
 ```powershell
-.venv\Scripts\python.exe -B scripts/run_initial_eda.py
+.\.venv\Scripts\python.exe -B scripts/run_initial_eda.py
 ```
 
 Defaults: 10-minute adjacent comparison windows, 500 bootstrap draws, 60-row

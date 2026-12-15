@@ -16,7 +16,7 @@ is not proof that the service caused the incident.
 From RootIQ:
 
 ```powershell
-.venv\Scripts\python.exe -B scripts/run_statistical_baseline.py
+.\.venv\Scripts\python.exe -B scripts/run_statistical_baseline.py
 ```
 
 The already prepared development set requires no network access. A fresh checkout

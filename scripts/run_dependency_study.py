@@ -7,8 +7,9 @@ from uuid import uuid4
 
 import pandas as pd
 from prepare_training_set import digest, prepare, read_json, training_plan
+from prepare_validation_set import PLAN_PATH as VALIDATION_PLAN
 from run_training_comparison import evaluate, match_coverage
-from run_validation_selection import SCORING_FILES
+from run_validation_selection import SCORING_FILES, point_settings
 
 from rootiq.data import load_metrics
 from rootiq.detection import DetectorConfig, StatisticalDetector
@@ -18,6 +19,32 @@ from rootiq.ranking import rank_services
 from rootiq.ranking.dependencies import DependencyGraph, rank_with_dependencies
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def verified_selection(root, split_hash):
+    """Bind the actual operating point to validation without reading test telemetry."""
+    path = root / "data/private/splits/selected_detector_v1.json"
+    selection_hash = digest(path)
+    selected = read_json(path)
+    final_plan = root / "data/private/splits/test_plan_v1.json"
+    if final_plan.exists() and read_json(final_plan)["selection_sha256"] != selection_hash:
+        raise ValueError("Detector selection changed after the final plan was frozen.")
+    validation = read_json(root / VALIDATION_PLAN)
+    points = {
+        f"statistical/{point['id']}": point for point in validation["selection"]["operating_points"]
+    }
+    point = points.get(selected["candidate"])
+    if (
+        selected["method"] != "statistical"
+        or selected["split_sha256"] != split_hash
+        or validation["split_sha256"] != split_hash
+        or selected["validation_plan_sha256"] != digest(root / VALIDATION_PLAN)
+        or point is None
+        or selected["window_protocol"] != point_settings(validation, point)[0]
+        or selected["scoring_sha256"] != {name: digest(root / name) for name in SCORING_FILES}
+    ):
+        raise ValueError("The detector differs from the validation operating point or inputs.")
+    return selected, selection_hash
 
 
 def score_incident(frame, onset, protocol, graph):
@@ -99,18 +126,11 @@ def main():
     split, names = training_plan(ROOT)
     registry = prepare(ROOT, split, names, verify_only=True)
     topology_path = ROOT / "configs/online_boutique_topology.json"
-    selected_path = ROOT / "data/private/splits/selected_detector_v1.json"
-    selected = read_json(selected_path)
-    if (
-        selected["method"] != "statistical"
-        or selected["split_sha256"] != registry["split_sha256"]
-        or selected["scoring_sha256"] != {path: digest(ROOT / path) for path in SCORING_FILES}
-    ):
-        raise ValueError("Training inputs disagree with the selected statistical detector.")
+    selected, selection_hash = verified_selection(ROOT, registry["split_sha256"])
     graph = DependencyGraph.from_config(read_json(topology_path))
     inputs = {
         "topology": digest(topology_path),
-        "selected_detector": digest(selected_path),
+        "selected_detector": selection_hash,
         "training_registry": digest(ROOT / "data/private/training_set.json"),
         "scenario_split": registry["split_sha256"],
     }

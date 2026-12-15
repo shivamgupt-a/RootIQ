@@ -99,3 +99,41 @@ def test_blind_export_keeps_nested_metric_evidence(monkeypatch):
     decoded = json.loads(json.dumps(exported, allow_nan=False))
     assert len(decoded) == 3
     assert decoded[-1]["ranking"][0]["supporting_metrics"] == ["catalogue_cpu"]
+
+
+def test_dependency_study_rejects_modified_detector_settings(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
+    import run_dependency_study as study
+
+    monkeypatch.setattr(study, "SCORING_FILES", ())
+    point = {"id": "fixed", "threshold": 12, "persistence_bins": 6, "reference_quantile": 0.9}
+    validation = {
+        "split_sha256": "split",
+        "selection": {"operating_points": [point]},
+        "window_protocol": {"detector": {}},
+        "forest": {},
+    }
+    plan = tmp_path / study.VALIDATION_PLAN
+    plan.parent.mkdir(parents=True)
+    plan.write_text(json.dumps(validation), encoding="utf-8")
+    path = plan.parent / "selected_detector_v1.json"
+    selected = {
+        "candidate": "statistical/fixed",
+        "method": "statistical",
+        "split_sha256": "split",
+        "validation_plan_sha256": study.digest(plan),
+        "scoring_sha256": {},
+        "window_protocol": study.point_settings(validation, point)[0],
+    }
+    path.write_text(json.dumps(selected), encoding="utf-8")
+    verified, original = study.verified_selection(tmp_path, "split")
+    assert verified == selected
+    selected["window_protocol"]["detector"]["threshold"] = 999
+    path.write_text(json.dumps(selected), encoding="utf-8")
+    with pytest.raises(ValueError, match="operating point"):
+        study.verified_selection(tmp_path, "split")
+    (plan.parent / "test_plan_v1.json").write_text(
+        json.dumps({"selection_sha256": original}), encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="changed after"):
+        study.verified_selection(tmp_path, "split")
