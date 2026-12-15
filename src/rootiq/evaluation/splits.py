@@ -133,7 +133,7 @@ def canonical_json(value: dict) -> str:
     return json.dumps(value, indent=2, sort_keys=True, allow_nan=False) + "\n"
 
 
-def load_frozen_split(path: Path) -> dict:
+def load_frozen_split(path: Path, *, validator=validate_assignment) -> dict:
     """Validate both the digest and split invariants; this is not tamper-proof storage."""
     contents = path.read_bytes()
     expected = path.with_suffix(path.suffix + ".sha256").read_text(encoding="utf-8").strip()
@@ -142,7 +142,7 @@ def load_frozen_split(path: Path) -> dict:
     saved = json.loads(contents)
     if saved.get("schema_version") != 1:
         raise ValueError("Unsupported split manifest version.")
-    validate_assignment(pd.DataFrame(saved["assignments"]), set(saved["forced_train_groups"]))
+    validator(pd.DataFrame(saved["assignments"]), set(saved["forced_train_groups"]))
     return saved
 
 
@@ -161,21 +161,25 @@ def verified_project_split(root: Path) -> dict:
     return saved
 
 
-def freeze_split(path: Path, manifest: dict) -> dict:
+def freeze_split(path: Path, manifest: dict, *, validator=validate_assignment) -> dict:
     """Create once; reruns verify equality and refuse changed inputs or reshuffling."""
-    validate_assignment(pd.DataFrame(manifest["assignments"]), set(manifest["forced_train_groups"]))
+    validator(pd.DataFrame(manifest["assignments"]), set(manifest["forced_train_groups"]))
     if path.exists():
-        existing = load_frozen_split(path)
+        existing = load_frozen_split(path, validator=validator)
         if existing != manifest:
             raise ValueError("Frozen split differs; refusing to overwrite or reshuffle it.")
         return existing
+    checksum = path.with_suffix(path.suffix + ".sha256")
+    if checksum.exists():
+        raise ValueError("Frozen manifest missing. Refusing to replace its checksum.")
     path.parent.mkdir(parents=True, exist_ok=True)
     contents = canonical_json(manifest)
     with path.open("x", encoding="utf-8", newline="\n") as stream:
         stream.write(contents)
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    path.with_suffix(path.suffix + ".sha256").write_text(digest + "\n", encoding="utf-8")
-    return load_frozen_split(path)
+    with checksum.open("x", encoding="utf-8", newline="\n") as stream:
+        stream.write(digest + "\n")
+    return load_frozen_split(path, validator=validator)
 
 
 def require_training_cases(manifest: dict, source_cases: list[str]) -> None:

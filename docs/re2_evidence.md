@@ -5,8 +5,8 @@
 The [RCAEval catalogue](https://huggingface.co/datasets/phamquiluan/RCAEval)
 at revision `8b6c06a7a15bcecdbf70b611a13b789c5925dc17` contains 90 RE2-OB
 incidents. We selected the first repetition of three different service and
-fault combinations before downloading their telemetry. Keep every repetition
-of these three scenarios in development when creating a future RE2 split.
+fault combinations before downloading their telemetry. All nine incidents
+from these three scenarios are now reserved for training.
 
 | Recording | Development scenario | Log messages | Spans | Missing status | Unresolved parent |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -75,5 +75,42 @@ The largest increase alone would be misleading for this incident.
 
 These examples provide descriptive development evidence. Full-recording
 edges can include future calls and must be recomputed at the observation
-cutoff before use in replay or diagnosis. RE2 ranking and fusion still require
-their own scenario split and evaluation.
+cutoff before use in replay or diagnosis.
+
+## Frozen scenario split
+
+The [split commands](../README.md#re2-scenario-split) use the pinned catalogue,
+the development plan and the private registry. No additional downloads are
+needed. The catalogue contains five services crossed with six fault types and
+three repetitions per combination. Every repetition, modality and derived
+window inherits the partition of its scenario.
+
+The 60/20/20 division gives each holdout six scenarios, one per fault type.
+Each holdout covers all five services, so one service appears twice. Validation
+and test repeat different services. Training retains three scenarios per fault
+and either three or four per service. Each holdout contains 18 incidents but
+only six distinct scenarios. This design measures performance on unseen
+combinations of familiar services and fault types within Online Boutique.
+
+The algorithm enumerates assignments of one service per fault, excluding
+inspected scenarios. It orders eligible sets by SHA-256 of the seed, partition
+name and sorted scenario keys. With seed 42 it takes the first validation set
+that admits a disjoint, balanced test set and the first compatible test set.
+The remaining scenarios go to training. Neither duration nor telemetry volume
+influences the assignment.
+
+The detailed manifest and its checksum live in `data/private/splits/` as
+`re2_ob_v1.json` and `re2_ob_v1.json.sha256`. Reruns reconstruct the assignment
+and verify its checksum and input hashes. The `--verify-only` option leaves
+the manifest and reports unchanged. The development loader checks membership
+before opening incident files once a split exists. The HTML and CSV reports
+show aggregate counts and omit private case assignments.
+
+### Window coverage
+
+The catalogue lists both logs and traces for all 90 incidents. Two recordings
+end 209 and 283 seconds after injection. Only 88 timestamp ranges cover the
+five-minute periods used in the three-case study. All 90 cover three minutes
+on either side of injection. A common three-minute comparison is a candidate
+for the next training experiment. Actual measurements still need coverage
+checks, and the split leaves the model and window settings open.

@@ -14,9 +14,10 @@ from prepare_training_set import digest, publish_json, read_json, verify_frame
 from rootiq.data import load_metrics
 from rootiq.data.logs import LOG_COLUMNS, normalize_logs
 from rootiq.data.traces import TRACE_COLUMNS, normalize_spans
+from rootiq.evaluation.re2_splits import PLAN_PATH, SPLIT_PATH, project_split
+from rootiq.evaluation.splits import require_training_cases
 
 ROOT = Path(__file__).resolve().parents[1]
-PLAN_PATH = Path("data/private/re2_development_plan.json")
 REGISTRY_PATH = Path("data/private/re2_development_set.json")
 MODALITIES = ("metrics", "logs", "traces")
 
@@ -84,6 +85,9 @@ def development_plan(root, *, freeze=False):
         publish_json(path, plan)
     if read_json(path) != plan:
         raise ValueError("RE2 development plan disagrees with the pinned inputs.")
+    split = root / SPLIT_PATH
+    if split.exists() or split.with_suffix(".json.sha256").exists():
+        require_training_cases(project_split(root), [case["source_case"] for case in cases])
     return plan
 
 
@@ -120,11 +124,10 @@ def project_telemetry(raw, modality, row):
     return frame
 
 
-def prepare(root, plan, *, verify_only=False):
-    if plan != development_plan(root):
-        raise ValueError("Preparation requires the frozen RE2 cohort.")
-    path = root / REGISTRY_PATH
-    saved = read_json(path) if path.exists() or verify_only else None
+def development_cases(root, plan, saved, *, create=False):
+    """Check the registry against the plan and opaque IDs without reading telemetry."""
+    if not create and not isinstance(saved, dict):
+        raise ValueError("Expected the existing RE2 development registry.")
     ids_path = root / "data/private/re2_development_ids.json"
     sources = [case["source_case"] for case in plan["cases"]]
     ids = (
@@ -144,8 +147,20 @@ def prepare(root, plan, *, verify_only=False):
         saved["plan_sha256"] != plan_hash
         or saved["cases"] != cases
         or saved["purpose"] != plan["purpose"]
+        or saved["dataset_revision"] != plan["dataset_revision"]
     ):
         raise ValueError("The local registry disagrees with the RE2 development plan.")
+    return cases
+
+
+def prepare(root, plan, *, verify_only=False):
+    if plan != development_plan(root):
+        raise ValueError("Preparation requires the frozen RE2 cohort.")
+    path = root / REGISTRY_PATH
+    create = not verify_only and not path.exists()
+    saved = None if create else read_json(path)
+    cases = development_cases(root, plan, saved, create=create)
+    plan_hash = digest(root / PLAN_PATH)
     catalogue = pd.read_parquet(root / "data/private/raw/cases.parquet").set_index("case")
     hashes = {}
     for case in cases:

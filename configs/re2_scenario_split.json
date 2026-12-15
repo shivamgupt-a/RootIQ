@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "dataset": "RE2-OB",
+  "seed": 42,
+  "algorithm": "balanced_re2_scenarios_v1",
+  "group_columns": ["dataset", "root_cause_service", "fault"],
+  "group_counts": {"train": 18, "validation": 6, "test": 6}
+}

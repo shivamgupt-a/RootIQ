@@ -12,6 +12,8 @@ The final test evaluation covers the 25 incidents in the reserved partition.
 The dependency and timing study evaluates a topology-based ranking on training data.
 The [RE2 development study](docs/re2_evidence.md) checks which service calls
 appear in traces and compares logs and span durations around a known injection.
+The [RE2 evaluation split](docs/re2_evidence.md#frozen-scenario-split) assigns
+all 90 incidents to training, validation and test by service and fault.
 
 The first real incident has been prepared and inspected: 4,201 timestamps, 49
 metric columns, and a 70-minute observation window. See the measured
@@ -40,6 +42,28 @@ the RootIQ directory in PowerShell. Existing files are verified on reruns.
 Open `reports/generated/re2_evidence/index.html` for the comparison. The
 [interpretation guide](docs/re2_evidence.md) explains missing evidence and
 the difference between service latency and the injected fault location.
+
+## RE2 scenario split
+
+After preparing the three development incidents, run the following commands
+from RootIQ to create the split and verify it offline.
+
+```powershell
+.\.venv\Scripts\python.exe -B scripts/create_re2_scenario_split.py
+.\.venv\Scripts\python.exe -B scripts/create_re2_scenario_split.py --verify-only
+```
+
+| Partition | Service and fault combinations | Incidents |
+| --- | ---: | ---: |
+| Training | 18 | 54 |
+| Validation | 6 | 18 |
+| Test | 6 | 18 |
+
+All repetitions of the three inspected scenarios stay in training. Each
+partition covers all five services and all six faults. The split uses catalogue
+metadata and leaves held-out telemetry unopened. Open
+`reports/generated/re2_scenario_split/index.html` for the category counts
+and the observation window check.
 
 ## Training comparison
 
