@@ -84,7 +84,15 @@ def small_training(tmp_path, monkeypatch):
                 "n_traces": 1,
             }
         )
-        cases.append({"partition": "train", "source_case": name, "scenario_group": f"g{number}"})
+        cases.append(
+            {
+                "partition": "train",
+                "source_case": name,
+                "scenario_group": f"g{number}",
+                "root_cause_service": f"private_root{number}",
+                "fault": "private_fault",
+            }
+        )
         pd.DataFrame({"time": range(start, start + 361), "a_cpu": 1.0}).to_parquet(
             raw / "metrics.parquet", index=False
         )
@@ -173,3 +181,28 @@ def test_ids_cannot_replace_inspected_incidents(small_training, tmp_path):
     with pytest.raises(ValueError, match="mapping"):
         prep.prepare(tmp_path)
     assert not (tmp_path / prep.REGISTRY_PATH).exists()
+
+
+def test_fusion_offline_registration_and_label_boundary(small_training, tmp_path, monkeypatch):
+    import run_re2_fusion as fusion
+
+    prep, _ = small_training
+    registry = prep.prepare(tmp_path)
+    monkeypatch.setattr(fusion, "INPUTS", (prep.REGISTRY_PATH, prep.SPLIT_PATH))
+    summary, tables = fusion.run(tmp_path)
+    assert summary["incidents"] == 2 and summary["scenarios"] == 2
+    assert len(tables["incident_results"]) == 18
+    assert tables["comparison"].abstained.eq(2).all()
+    assert tables["comparison"].mrr.eq(0).all()
+    output = tmp_path / "reports"
+    fusion.report(output, summary, tables)
+    assert (output / "index.html").is_file()
+    for name in ["rankings", "service_evidence", "alias_evidence", "metric_evidence"]:
+        contents = (output / f"{name}.csv").read_text(encoding="utf-8")
+        for forbidden in ["private", "re2ob_", "inject_time", "root_service", "fault"]:
+            assert forbidden not in contents
+    identifier = registry["cases"][0]["incident_id"]
+    hashes = registry["file_sha256"].copy()
+    hashes[f"data/blind/{identifier}/logs.parquet"] = "0" * 64
+    with pytest.raises(ValueError, match="changed"):
+        fusion.read_telemetry(tmp_path, identifier, hashes)

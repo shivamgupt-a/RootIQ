@@ -176,5 +176,5 @@ a collector failure.
 
 Only four to six recorded service names per window had all three signals.
 For example, `productcatalogservice` had metrics and spans in all 108 windows
-and logs in just two. A future combined ranking should keep this service
-eligible when logs are missing and report which signals contributed.
+and logs in just two. The [fusion study](re2_fusion.md) keeps this service
+eligible when logs are missing and reports each signal's contribution.

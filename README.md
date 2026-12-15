@@ -16,6 +16,8 @@ The [RE2 evaluation split](docs/re2_evidence.md#frozen-scenario-split) assigns
 all 90 incidents to training, validation and test by service and fault.
 The [RE2 training audit](#re2-training-data) compares metric, log and trace
 coverage in matched windows across the training scenarios.
+The [evidence fusion study](#re2-evidence-fusion) measures how missing signals
+and service names affect rankings on those same 54 training incidents.
 
 The first real incident has been prepared and inspected: 4,201 timestamps, 49
 metric columns, and a 70-minute observation window. See the measured
@@ -29,8 +31,9 @@ training download in that order. Each HTML report is generated locally.
 
 The three development recordings contain 464,454 log messages and 1,079,415
 spans. Five of 16 reference calls match the trace names exactly. The comparison
-finds nine matches if it treats `frontendservice` as `frontend`. This assumption
-applies only to the graph comparison. The RE1 results below remain separate.
+finds nine matches if it treats `frontendservice` as `frontend`. The development
+study applies this assumption only to the graph comparison. The RE1 results
+below remain separate.
 
 After preparing the initial incident and catalogue, run these commands from
 the RootIQ directory in PowerShell. Existing files are verified on reruns.
@@ -89,6 +92,31 @@ The verification and audit commands work offline. Open
 `reports/generated/re2_training/index.html` for the three-minute window
 comparison and links to the service and metric tables.
 See [RE2 training preparation](docs/re2_evidence.md#training-preparation).
+
+## RE2 evidence fusion
+
+With the RE2 training data prepared, run the comparison offline from RootIQ.
+
+```powershell
+.\.venv\Scripts\python.exe -B scripts/run_re2_fusion.py
+```
+
+| Training method | First | Top three | Mean reciprocal rank |
+| --- | ---: | ---: | ---: |
+| Metrics alone | 48/54 | 53/54 | 0.934 |
+| Metrics and logs | 48/54 | 53/54 | 0.937 |
+| Three sources, fixed denominator | 30/54 | 48/54 | 0.720 |
+| Average of available sources | 28/54 | 42/54 | 0.664 |
+
+The available average improved the injected service's rank in three incidents
+and worsened it in 26. All three gains came from the same checkout delay
+scenario. Keep metrics alone as the reference for the next experiment.
+These comparisons use the known injection time and cover training only.
+
+Open `reports/generated/re2_fusion/index.html` to inspect changed rankings,
+individual score contributions and an exploratory check of frontend service
+names. The [method guide](docs/re2_fusion.md) explains all nine comparisons
+and walks through a currency delay. RE2 validation and test remain reserved.
 
 ## Training comparison
 
