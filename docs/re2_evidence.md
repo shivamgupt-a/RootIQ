@@ -111,6 +111,70 @@ show aggregate counts and omit private case assignments.
 The catalogue lists both logs and traces for all 90 incidents. Two recordings
 end 209 and 283 seconds after injection. Only 88 timestamp ranges cover the
 five-minute periods used in the three-case study. All 90 cover three minutes
-on either side of injection. A common three-minute comparison is a candidate
-for the next training experiment. Actual measurements still need coverage
-checks, and the split leaves the model and window settings open.
+on either side of injection. The training audit uses that common duration.
+
+## Training preparation
+
+Follow the [PowerShell instructions](../README.md#re2-training-data) after
+creating the frozen split. The training script verifies the split, pinned
+catalogue and development registry before resolving the download list.
+With the development cohort in place, the 51 remaining incidents require
+153 files. Adding `-DownloadOnly` to the downloader stops after the transfer.
+Use `scripts/prepare_re2_training_set.py --prepare` to prepare cached files.
+
+Preparation reuses the original three opaque IDs and saves the rest in
+`data/private/re2_training_ids.json`. It checks row counts, metric dimensions,
+timestamp bounds, span identity and timing. Each blind export must equal
+its projection from the source. Only a complete cohort gets a registry at
+`data/private/re2_training_set.json`. The registry includes SHA-256 hashes
+of three sources, three blind exports and one blind manifest per incident.
+Subsequent verification checks all 378 hashes without rewriting the exports.
+Each incident is processed separately to limit peak memory use.
+
+### Reading the training audit
+
+The experiment harness supplies the injection time. The before window spans
+180 seconds up to injection. The after window starts at injection and ends
+180 seconds later. Both exclude their right endpoint. A span can end exactly
+at that boundary but cannot start there or finish later. Statistics use
+the recorded service names and the measurements available in each period.
+The earlier five-minute development analysis remains separate.
+
+| File in `reports/generated/re2_training/` | Contents |
+| --- | --- |
+| `windows.csv` | Application activity and service counts for both windows per incident |
+| `service_coverage.csv` | Windows containing each signal type per service name |
+| `service_activity.csv` | Service availability, log and template counts, span duration and status statistics |
+| `metric_activity.csv` | Observed samples, median and 95th percentile for each metric in recorded units |
+| `summary.json` | Source totals, window coverage, split and registry hashes |
+
+Join the service and metric tables on `incident_id`, `period` and `service`.
+The service table has one row per key. The metric table can have several.
+Treat absent signals as missing evidence. An idle second can indicate low
+traffic, and an unknown status gives no evidence about success or failure.
+The audit counts active seconds across the application separately from
+service coverage. It preserves `frontend` and `frontendservice` as distinct
+names and applies no trace alias. The exported summaries contain no source
+case names, fault labels, message text, span IDs or trace IDs.
+
+### Measured training coverage
+
+Across the 54 training incidents, every one of the 108 windows contains
+metrics, logs and completed spans somewhere in the application. The totals
+below cover the matched windows only.
+
+| Period | Metric timestamps | Messages | Completed spans | Spans missing status |
+| --- | ---: | ---: | ---: | ---: |
+| Before injection | 9,720 | 1,178,090 | 2,685,351 | 126,239 |
+| After injection | 9,720 | 1,075,745 | 2,448,352 | 115,289 |
+
+At least one metric was present in every second of all 108 windows.
+Logs covered every second of 103 windows. Completed spans started in every
+second of 100 windows. The least active trace window had starts in 39 of
+180 seconds. These are event counts, so a quiet period alone cannot identify
+a collector failure.
+
+Only four to six recorded service names per window had all three signals.
+For example, `productcatalogservice` had metrics and spans in all 108 windows
+and logs in just two. A future combined ranking should keep this service
+eligible when logs are missing and report which signals contributed.

@@ -124,6 +124,37 @@ def project_telemetry(raw, modality, row):
     return frame
 
 
+def prepare_incident(root, case, row, *, create):
+    """Project one RE2 incident and check all three exports against the source."""
+    source = root / "data/private/raw" / case["source_case"]
+    blind = root / "data/blind" / case["incident_id"]
+    manifest = blind / "incident.json"
+    metadata = {
+        "incident_id": case["incident_id"],
+        "application": "Online Boutique",
+        "schema_version": 1,
+        "modalities": list(MODALITIES),
+    }
+    if create:
+        blind.mkdir(parents=True, exist_ok=True)
+        publish_json(manifest, metadata)
+    if read_json(manifest) != metadata:
+        raise ValueError("Blind metadata disagrees with the RE2 schema or ID.")
+    hashes = {manifest.relative_to(root).as_posix(): digest(manifest)}
+    for modality in MODALITIES:
+        raw, exported = source / f"{modality}.parquet", blind / f"{modality}.parquet"
+        if pq.ParquetFile(raw).metadata.num_rows != case["counts"][modality]:
+            raise ValueError(f"{modality} row count disagrees with the pinned catalogue.")
+        frame = project_telemetry(raw, modality, row)
+        if create and not exported.exists():
+            publish_parquet(exported, frame)
+        if not pd.read_parquet(exported).equals(frame):
+            raise ValueError(f"Blind {modality} differ from the projected source.")
+        for file in (raw, exported):
+            hashes[file.relative_to(root).as_posix()] = digest(file)
+    return hashes
+
+
 def development_cases(root, plan, saved, *, create=False):
     """Check the registry against the plan and opaque IDs without reading telemetry."""
     if not create and not isinstance(saved, dict):
@@ -165,32 +196,7 @@ def prepare(root, plan, *, verify_only=False):
     hashes = {}
     for case in cases:
         row = catalogue.loc[case["source_case"]]
-        source = root / "data/private/raw" / case["source_case"]
-        blind = root / "data/blind" / case["incident_id"]
-        manifest = blind / "incident.json"
-        metadata = {
-            "incident_id": case["incident_id"],
-            "application": "Online Boutique",
-            "schema_version": 1,
-            "modalities": list(MODALITIES),
-        }
-        if saved is None:
-            blind.mkdir(parents=True, exist_ok=True)
-            publish_json(manifest, metadata)
-        if read_json(manifest) != metadata:
-            raise ValueError("Blind metadata disagrees with the RE2 schema or ID.")
-        for modality in MODALITIES:
-            raw, exported = source / f"{modality}.parquet", blind / f"{modality}.parquet"
-            if pq.ParquetFile(raw).metadata.num_rows != case["counts"][modality]:
-                raise ValueError(f"{modality} row count disagrees with the pinned catalogue.")
-            frame = project_telemetry(raw, modality, row)
-            if saved is None and not exported.exists():
-                publish_parquet(exported, frame)
-            if not pd.read_parquet(exported).equals(frame):
-                raise ValueError(f"Blind {modality} differ from the projected source.")
-            for file in (raw, exported):
-                hashes[file.relative_to(root).as_posix()] = digest(file)
-        hashes[manifest.relative_to(root).as_posix()] = digest(manifest)
+        hashes.update(prepare_incident(root, case, row, create=create))
     registry = {
         "purpose": plan["purpose"],
         "dataset_revision": plan["dataset_revision"],

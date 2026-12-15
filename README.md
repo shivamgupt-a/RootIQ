@@ -14,6 +14,8 @@ The [RE2 development study](docs/re2_evidence.md) checks which service calls
 appear in traces and compares logs and span durations around a known injection.
 The [RE2 evaluation split](docs/re2_evidence.md#frozen-scenario-split) assigns
 all 90 incidents to training, validation and test by service and fault.
+The [RE2 training audit](#re2-training-data) compares metric, log and trace
+coverage in matched windows across the training scenarios.
 
 The first real incident has been prepared and inspected: 4,201 timestamps, 49
 metric columns, and a 70-minute observation window. See the measured
@@ -64,6 +66,29 @@ partition covers all five services and all six faults. The split uses catalogue
 metadata and leaves held-out telemetry unopened. Open
 `reports/generated/re2_scenario_split/index.html` for the category counts
 and the observation window check.
+
+## RE2 training data
+
+The 54 training recordings span 18 scenarios. Their 162 source files contain
+77,303 metric timestamps, 8,902,707 log messages and 20,444,763 trace spans.
+The coverage audit uses the three minutes immediately before and after
+each known injection.
+
+After preparing the three development incidents and freezing the RE2 split,
+run these commands from the RootIQ directory in PowerShell.
+
+```powershell
+.\scripts\download_training_set.ps1 -Partition Re2Training
+.\.venv\Scripts\python.exe -B scripts/prepare_re2_training_set.py --verify-only
+.\.venv\Scripts\python.exe -B scripts/run_re2_training_audit.py
+```
+
+The downloader uses the 54 training assignments, reuses the three inspected
+incidents and skips files already on disk. Rerun it after a transfer interruption.
+The verification and audit commands work offline. Open
+`reports/generated/re2_training/index.html` for the three-minute window
+comparison and links to the service and metric tables.
+See [RE2 training preparation](docs/re2_evidence.md#training-preparation).
 
 ## Training comparison
 

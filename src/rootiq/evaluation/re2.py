@@ -24,29 +24,42 @@ def metric_services(metrics: pd.DataFrame) -> dict[str, str]:
     return services
 
 
-def period_evidence(metrics, logs, spans, onset):
-    """Compare equally long periods using raw component names and completed spans."""
-    width = pd.Timedelta(minutes=PERIOD_MINUTES)
+def matched_windows(metrics, logs, spans, onset, *, minutes):
+    """Yield half-open intervals and only spans completed by each interval's end."""
+    width = pd.Timedelta(minutes=minutes)
     if metrics.index.min() > onset - width or metrics.index.max() < onset + width:
         raise ValueError("Metrics do not cover the RE2 comparison periods.")
-    services = metric_services(metrics)
-    inventory = sorted(set(services.values()) | set(logs.service) | set(spans.service))
-    activity, patterns = [], []
     for period, start in (("before", onset - width), ("after", onset)):
         stop = start + width
         observed = metrics.loc[(metrics.index >= start) & (metrics.index < stop)]
         messages = logs.loc[logs.time.ge(start) & logs.time.lt(stop)]
         completed = spans.loc[spans.start.ge(start) & spans.start.lt(stop) & spans.end.le(stop)]
-        counts = messages.groupby(["service", "template_id"]).size().rename("messages")
+        yield period, observed, messages, completed
+
+
+def service_activity(observed, messages, completed, services, inventory):
+    """Keep missing service signals nullable and retain the recorded service names."""
+    counts = messages.groupby(["service", "template_id"]).size().rename("messages")
+    table = pd.DataFrame(index=pd.Index(inventory, name="service"))
+    table["metric_columns_observed"] = (
+        observed.notna().any().groupby(services).sum().astype("Int64")
+    )
+    table["messages"] = counts.groupby(level="service").sum().astype("Int64")
+    table["templates"] = counts.groupby(level="service").size().astype("Int64")
+    stats = span_activity(completed, ["service"]).set_index("service")
+    return table.join(stats), counts
+
+
+def period_evidence(metrics, logs, spans, onset):
+    """Compare equally long periods using raw component names and completed spans."""
+    services = metric_services(metrics)
+    inventory = sorted(set(services.values()) | set(logs.service) | set(spans.service))
+    activity, patterns = [], []
+    windows = matched_windows(metrics, logs, spans, onset, minutes=PERIOD_MINUTES)
+    for period, observed, messages, completed in windows:
+        table, counts = service_activity(observed, messages, completed, services, inventory)
         patterns.append(counts.reset_index().assign(period=period))
-        table = pd.DataFrame(index=pd.Index(inventory, name="service"))
-        table["metric_columns_observed"] = (
-            observed.notna().any().groupby(services).sum().astype("Int64")
-        )
-        table["messages"] = counts.groupby(level="service").sum().astype("Int64")
-        table["templates"] = counts.groupby(level="service").size().astype("Int64")
-        stats = span_activity(completed, ["service"]).set_index("service")
-        activity.append(table.join(stats).reset_index().assign(period=period))
+        activity.append(table.reset_index().assign(period=period))
     return pd.concat(activity, ignore_index=True), pd.concat(patterns, ignore_index=True)
 
 

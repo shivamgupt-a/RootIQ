@@ -242,3 +242,17 @@ def test_even_rehashed_holdout_swap_disagrees_with_seed(project, tmp_path):
     path.with_suffix(".json.sha256").write_text(hashlib.sha256(path.read_bytes()).hexdigest())
     with pytest.raises(ValueError, match="differs"):
         project_split(tmp_path)
+
+
+def test_training_download_plan_uses_exact_frozen_partition(project, tmp_path):
+    from prepare_re2_training_set import training_plan
+
+    project.audit(tmp_path, verify_only=False)
+    split, names, dev = training_plan(tmp_path)
+    expected = {row["source_case"] for row in split["assignments"] if row["partition"] == "train"}
+    assert len(names) == 54 and set(names) == expected
+    assert {c["source_case"] for c in dev["cases"]} <= expected
+    path = tmp_path / SPLIT_PATH
+    path.write_bytes(path.read_bytes() + b" ")
+    with pytest.raises(ValueError, match="checksum"):
+        training_plan(tmp_path)

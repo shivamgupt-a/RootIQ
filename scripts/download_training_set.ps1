@@ -1,6 +1,7 @@
 param(
-    [ValidateSet('Training', 'Validation', 'Test', 'Re2Development')]
-    [string]$Partition = 'Training'
+    [ValidateSet('Training', 'Validation', 'Test', 'Re2Development', 'Re2Training')]
+    [string]$Partition = 'Training',
+    [switch]$DownloadOnly
 )
 
 # Fetch the telemetry named by a verified plan. The pinned catalogue supplies injection times.
@@ -10,8 +11,9 @@ $project = (Resolve-Path -LiteralPath (Split-Path -Parent $PSScriptRoot)).Path
 $python = Join-Path $project '.venv\Scripts\python.exe'
 $prepare = Join-Path $PSScriptRoot "prepare_$($Partition.ToLowerInvariant())_set.py"
 $filenames = @('metrics.parquet')
-if ($Partition -eq 'Re2Development') {
-    $prepare = Join-Path $PSScriptRoot 'prepare_re2_development_set.py'
+if ($Partition -in @('Re2Development', 'Re2Training')) {
+    $stage = if ($Partition -eq 'Re2Training') { 'training' } else { 'development' }
+    $prepare = Join-Path $PSScriptRoot "prepare_re2_${stage}_set.py"
     $filenames = @('metrics.parquet', 'logs.parquet', 'traces.parquet')
 }
 $json = & $python -B $prepare --download-plan
@@ -50,10 +52,14 @@ foreach ($item in $transfers) {
         if (Test-Path -LiteralPath $part) { Remove-Item -LiteralPath $part }
     }
 }
-if ($Partition -eq 'Re2Development') {
-    Write-Output "Downloaded $count new RE2 development files."
+if ($DownloadOnly) {
+    Write-Output "Downloaded $count new $Partition files."
+    return
+}
+if ($Partition -in @('Re2Development', 'Re2Training')) {
+    Write-Output "Downloaded $count new $Partition files."
     & $python -B $prepare --prepare
-    if ($LASTEXITCODE -ne 0) { throw 'RE2 development preparation failed.' }
+    if ($LASTEXITCODE -ne 0) { throw "$Partition preparation failed." }
     return
 }
 & $python -B $prepare
