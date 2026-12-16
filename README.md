@@ -4,6 +4,12 @@ Evidence-based root-cause investigation for recorded microservice incidents.
 
 ## Current milestone
 
+RootIQ generates [incident diagnoses](#incident-diagnoses) for all 18 RE2
+test recordings. Open a diagnosis to see which service led, how its metrics
+changed, why the next candidate scored differently and what to inspect next.
+
+## Experiment history
+
 RootIQ compares statistical detection and service-level Isolation Forest on all
 75 RE1 Online Boutique training incidents. A frozen split keeps the five repetitions
 of each service/fault scenario together. The validation stage compares detector
@@ -235,6 +241,25 @@ Open `reports/generated/re2_test/index.html` for the six scenario results,
 closest rankings and incident evidence. The [test guide](docs/re2_test.md#held-out-results)
 explains the scope and offline verification. This small, known-onset experiment
 measures retrospective service localization. Live detection remains untested.
+
+## Incident diagnoses
+
+After the [RE2 final test run](#re2-final-test-results), generate the reports
+offline from the RootIQ directory.
+
+```powershell
+.\.venv\Scripts\python.exe -B scripts/run_re2_diagnosis.py
+```
+
+Open `reports/generated/re2_diagnosis/index.html`. Start with the first
+incident, which has the smallest gap between the two leading scores.
+Click an evidence ID to inspect the medians, threshold and sample counts.
+The JSON link provides full-precision values and source hashes.
+
+The command verifies the existing run and checks every service rank and
+score against the saved blind predictions. The diagnoses omit injection
+labels. Read the [diagnosis guide](docs/diagnosis.md) for a worked example,
+the interpretation limits and how to use the Python function independently.
 
 ## Training comparison
 
