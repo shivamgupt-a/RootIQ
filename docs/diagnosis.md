@@ -80,14 +80,21 @@ that traces have already established a dependency or cause.
 ## Reuse and verification
 
 The [local runner](../scripts/run_re2_diagnosis.py) verifies the private
-test records in read-only mode. It passes only an opaque ID, blind metrics
-and the known onset to the [diagnosis function](../src/rootiq/diagnosis.py).
-The function reuses the frozen predictor. The runner checks all ranks,
-scores and signal counts against the persisted prediction batch before
-writing the first page. It ignores the generated evaluation CSVs.
+test records in read-only mode. Verification already runs the frozen
+predictor, so the [diagnosis code](../src/rootiq/diagnosis.py) reuses the
+fresh rankings, service evidence and metric evidence. It uses the opaque
+ID, blind metrics and known onset for each incident. Labelled evaluation
+tables and generated CSVs stay outside the explanation step. The runner
+checks every rank, score and signal count against the saved predictions
+before writing the first page.
 
-For a separate prepared recording, use the same function with a
+For a separate prepared recording, call the standalone function with a
 timezone-aware onset and a frame from `rootiq.data.load_metrics`.
+Timestamps must be unique, timezone-aware and sorted. The frozen RE2
+predictor checks that the recording extends from at least 180 seconds
+before onset through at least 180 seconds after it. The final boundary
+confirms coverage and contributes no value to the score. Missing readings
+are allowed. Infinite readings are rejected.
 
 ```python
 from rootiq.data import load_metrics

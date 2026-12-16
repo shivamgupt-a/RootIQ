@@ -261,6 +261,23 @@ score against the saved blind predictions. The diagnoses omit injection
 labels. Read the [diagnosis guide](docs/diagnosis.md) for a worked example,
 the interpretation limits and how to use the Python function independently.
 
+## Verify both final evaluations offline
+
+Once both test runs are saved locally, run the following from RootIQ.
+
+```powershell
+.\.venv\Scripts\python.exe -B scripts/verify_evaluations.py
+```
+
+This command checks the training, validation and test inputs. It recomputes
+both RE1 candidates on 25 recordings and verifies all 50 saved predictions,
+including the scores and alert counts. It also runs the RE2 verifier for
+18 recordings and 217 service rankings. A missing or changed prediction
+stops verification. The command leaves all records and reports untouched.
+
+Use this check when auditing an existing run. The original RE1 report
+command reuses predictions when their plan and registry hashes match.
+
 ## Training comparison
 
 Both methods learn from four minutes of each incident's own history. The harness

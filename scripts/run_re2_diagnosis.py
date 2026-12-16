@@ -8,7 +8,7 @@ from prepare_training_set import digest, read_json
 from run_re2_test import run as verify_test
 
 from rootiq.data import load_metrics
-from rootiq.diagnosis import diagnose
+from rootiq.diagnosis import explain_scores
 from rootiq.diagnosis_report import write_reports
 from rootiq.evaluation.re2_test import FIELDS
 
@@ -17,8 +17,12 @@ REPORT_PATH = Path("reports/generated/re2_diagnosis")
 
 
 def run(root):
-    # The harness verifies private records. Only blind inputs cross into diagnose().
-    summary, _ = verify_test(root, verify_only=True)
+    # Reuse the verifier's fresh scores. Never pass its labelled evaluation tables on.
+    summary, tables = verify_test(root, verify_only=True)
+    blind = {
+        name: tables[name].groupby("incident_id", sort=False).indices
+        for name in ("rankings", "service_evidence", "metric_evidence")
+    }
     registry = read_json(root / REGISTRY_PATH)
     batch = read_json(root / PREDICTIONS_PATH)
     if (
@@ -34,7 +38,12 @@ def run(root):
         if digest(root / path) != registry["file_sha256"][path.as_posix()]:
             raise ValueError("Blind metrics changed during diagnosis.")
         onset = pd.Timestamp(case["inject_time"], unit="s", tz="UTC")
-        report = diagnose(identifier, metrics, onset)
+        # An all-missing recording can have no per-metric rows.
+        scores = {
+            name: tables[name].iloc[indices.get(identifier, [])].drop(columns="incident_id")
+            for name, indices in blind.items()
+        }
+        report = explain_scores(identifier, metrics, onset, scores)
         report["provenance"] = {
             "metrics_sha256": registry["file_sha256"][path.as_posix()],
             "predictions_sha256": summary["predictions_sha256"],

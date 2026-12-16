@@ -36,11 +36,7 @@ foreach ($item in $transfers) {
         for ($attempt = 1; $attempt -le 3; $attempt++) {
             try {
                 Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $part -TimeoutSec 45
-                # Reject a partial transfer or HTTP success page before caching the file.
-                $bytes = [IO.File]::ReadAllBytes($part)
-                if ($bytes.Length -lt 12 -or [Text.Encoding]::ASCII.GetString($bytes, 0, 4) -ne 'PAR1' -or [Text.Encoding]::ASCII.GetString($bytes, $bytes.Length - 4, 4) -ne 'PAR1') {
-                    throw 'Incomplete Parquet download.'
-                }
+                & (Join-Path $PSScriptRoot 'check_parquet_download.ps1') -Path $part
                 break
             } catch {
                 if ($attempt -eq 3) { throw }

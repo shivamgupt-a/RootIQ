@@ -3,9 +3,6 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $rootiqProject = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 $rootiqPython = Join-Path $rootiqProject '.venv\Scripts\python.exe'
-$env:TEMP = Join-Path $rootiqProject '.cache\temp'
-$env:TMP = $env:TEMP
-$env:PYTHONDONTWRITEBYTECODE = '1'
 
 & $rootiqPython -B (Join-Path $PSScriptRoot 'prepare_development_set.py') --plan-only
 if ($LASTEXITCODE -ne 0) { throw 'Development selection failed.' }
@@ -21,8 +18,18 @@ foreach ($rootiqCase in $rootiqPlan.cases) {
         $rootiqUrl = "https://huggingface.co/datasets/phamquiluan/RCAEval/resolve/$($rootiqPlan.dataset_revision)/$($rootiqCase.source_case)/$rootiqFilename"
         # Native Windows HTTP succeeded where curl's connections were reset.
         # Certificate validation remains enabled; no system settings are changed.
-        Invoke-WebRequest -Uri $rootiqUrl -OutFile "$rootiqTarget.part" -UseBasicParsing -TimeoutSec 30
-        Move-Item -LiteralPath "$rootiqTarget.part" -Destination $rootiqTarget
+        $part = "$rootiqTarget.$([guid]::NewGuid().ToString('N')).part"
+        try {
+            Invoke-WebRequest -Uri $rootiqUrl -OutFile $part -UseBasicParsing -TimeoutSec 30
+            if ($rootiqFilename -eq 'metrics.parquet') {
+                & (Join-Path $PSScriptRoot 'check_parquet_download.ps1') -Path $part
+            } elseif ([IO.File]::ReadAllText($part).Trim() -cne [string]$rootiqCase.inject_time) {
+                throw 'Downloaded onset disagrees with the pinned catalogue.'
+            }
+            [IO.File]::Move($part, $rootiqTarget)
+        } finally {
+            if (Test-Path -LiteralPath $part) { Remove-Item -LiteralPath $part }
+        }
     }
 }
 & $rootiqPython -B (Join-Path $PSScriptRoot 'prepare_development_set.py')

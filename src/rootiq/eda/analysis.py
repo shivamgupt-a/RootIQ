@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 
 from rootiq.data.schema import metric_identity
+from rootiq.data.validation import validate_observations
 from rootiq.preprocessing.statistics import reference_scale
 
 
@@ -36,16 +37,30 @@ def split_windows(
     """Use adjacent equal-duration half-open windows, with no boundary overlap."""
     if minutes <= 0:
         raise ValueError("Window duration must be positive.")
-    if onset.tzinfo is None:
-        raise ValueError("Injection time must be timezone aware.")
+    validate_observations(frame, onset)
+    windows = _available_windows(frame, onset, minutes)
+    if windows is None:
+        raise ValueError("The recording needs complete windows with at least 30 timestamps each.")
+    return windows
+
+
+def _available_windows(frame, onset, minutes):
+    """An optional duration may have too few samples even when its endpoints fit."""
+    times = frame.index
     duration = pd.Timedelta(minutes=minutes)
-    reference = frame.loc[(frame.index >= onset - duration) & (frame.index < onset)]
-    comparison = frame.loc[(frame.index >= onset) & (frame.index < onset + duration)]
-    if min(len(reference), len(comparison)) < 30:
-        raise ValueError("At least 30 recorded timestamps per comparison window are required.")
-    if frame.index.min() > onset - duration or frame.index.max() < onset + duration:
-        raise ValueError("The recording does not cover the requested complete windows.")
-    return reference, comparison
+    start, stop = onset - duration, onset + duration
+    if times[0] > start:
+        return None
+    if times[-1] < stop:
+        # A regular half-open series ends one sampling interval before its stop.
+        if len(times) < 2 or times[-1] + (times[1] - times[0]) != stop:
+            return None
+        if not ((times[1:] - times[:-1]) == times[1] - times[0]).all():
+            return None
+    left, middle, right = (times.searchsorted(t) for t in (start, onset, stop))
+    if min(middle - left, right - middle) < 30:
+        return None
+    return frame.iloc[left:middle], frame.iloc[middle:right]
 
 
 def bootstrap_median_change(
@@ -174,11 +189,12 @@ def analyse_incident(
     statistics["full_min"] = frame.min()
     statistics["full_max"] = frame.max()
     statistics["full_negative_count"] = frame.lt(0).sum()
-    statistics["full_constant"] = frame.nunique().eq(1)
-    statistics["full_all_missing"] = frame.notna().sum().eq(0)
+    statistics["full_constant"] = statistics.full_unique_values.eq(1)
+    statistics["full_all_missing"] = statistics.full_missing_count.eq(len(frame))
     statistics["full_zero_fraction"] = frame.eq(0).where(frame.notna()).mean()
-    repeated = frame.eq(frame.shift()) & frame.notna() & frame.shift().notna()
-    pair_available = frame.notna() & frame.shift().notna()
+    previous = frame.shift()
+    pair_available = frame.notna() & previous.notna()
+    repeated = frame.eq(previous) & pair_available
     statistics["adjacent_equal_fraction"] = repeated.sum() / pair_available.sum().replace(0, np.nan)
 
     # First *confirmed reference excursion*, not an inferred root-cause timestamp.
@@ -197,7 +213,10 @@ def analyse_incident(
         )
 
     interval = float(frame.index.to_series().diff().dt.total_seconds().median())
-    block_rows = max(1, round(block_seconds / interval))
+    # Report the same effective block size used by the resampler, even for short windows.
+    block_rows = min(
+        max(1, round(block_seconds / interval)), len(reference) // 2, len(comparison) // 2
+    )
     top = statistics["standardized_median_change"].abs().dropna().nlargest(6).index
     statistics["bootstrap_delta_ci_low"] = np.nan
     statistics["bootstrap_delta_ci_high"] = np.nan
@@ -215,14 +234,13 @@ def analyse_incident(
 
     sensitivity_parts = []
     for minutes in sorted({5, 10, 20, window_minutes}):
-        duration = pd.Timedelta(minutes=minutes)
-        if frame.index.min() > onset - duration or frame.index.max() < onset + duration:
-            continue
         if minutes == window_minutes:
             table = primary.reset_index()
         else:
-            before, after = split_windows(frame, onset, minutes)
-            table = window_statistics(before, after).reset_index()
+            windows = _available_windows(frame, onset, minutes)
+            if windows is None:
+                continue
+            table = window_statistics(*windows).reset_index()
         table.insert(0, "window_minutes", minutes)
         sensitivity_parts.append(table)
 

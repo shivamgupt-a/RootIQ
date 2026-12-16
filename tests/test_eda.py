@@ -11,7 +11,7 @@ from rootiq.eda.analysis import (
     split_windows,
     window_statistics,
 )
-from rootiq.eda.report import narrative
+from rootiq.eda.report import _display_medians, narrative
 
 
 def test_windows_have_no_boundary_overlap() -> None:
@@ -77,3 +77,32 @@ def test_short_recording_with_nullable_or_constant_features():
     assert pd.isna(latency.post_outside_reference_p01_p99_fraction)
     assert pd.isna(latency.bootstrap_delta_ci_low)
     assert any("No metric" in line for line in narrative(result))
+
+
+def test_complete_half_open_recording_needs_no_extra_endpoint():
+    times = pd.date_range("2026-01-01", periods=120, freq="s", tz="UTC")
+    frame = pd.DataFrame({"a_cpu": range(120)}, index=times)
+    result = analyse_incident(frame, times[60], window_minutes=1, bootstrap_reps=50)
+    assert len(result.reference) == len(result.comparison) == 60
+    assert result.block_rows == 30
+    with pytest.raises(ValueError, match="complete windows"):
+        split_windows(frame.iloc[:-1], times[60], 1)
+
+
+def test_optional_short_window_does_not_abort_valid_primary_analysis():
+    times = pd.date_range("2026-01-01", periods=81, freq="15s", tz="UTC")
+    frame = pd.DataFrame({"a_cpu": range(81)}, index=times)
+    result = analyse_incident(frame, times[40], window_minutes=10, bootstrap_reps=50)
+    assert result.sensitivity.window_minutes.tolist() == [10]
+    with pytest.raises(ValueError, match="30 timestamps"):
+        split_windows(frame, times[40], 5)
+    with pytest.raises(ValueError, match="unique"):
+        split_windows(pd.concat([frame, frame]), times[40], 10)
+
+
+def test_heatmap_does_not_pool_pre_and_post_samples_across_onset():
+    times = pd.date_range("2026-01-01 00:00:08", periods=20, freq="s", tz="UTC")
+    frame = pd.DataFrame({"shop_cpu": [1.0] * 10 + [9.0] * 10}, index=times)
+    display = _display_medians(frame, times[10])
+    assert display.index.tolist() == [times[0], times[10]]
+    assert display.shop_cpu.tolist() == [1.0, 9.0]

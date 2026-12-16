@@ -42,6 +42,9 @@ For each metric, compare `[injection - 10 minutes, injection)` with
 `[injection, injection + 10 minutes)`. Both contain 600 timestamps here.
 The final observation at the end of the 70-minute recording is retained in raw
 plots but does not create unequal primary-window counts.
+An evenly sampled window can end one sampling interval before its excluded
+endpoint. Both primary windows need at least 30 timestamps each. The analysis
+skips optional window lengths that lack coverage or enough timestamps.
 
 The signed standardized median change is:
 
@@ -55,9 +58,10 @@ floating-point roundoff tolerance, the reference is treated as numerically
 constant and its standardized change remains undefined. Raw changes are retained.
 
 The heatmap applies a signed logarithm to make small and large deviations visible
-together. Its 10-second medians are a display choice; statistical comparisons use
-the original rows. Brief error spikes can disappear in the heatmap, so inspect the
-raw overview and error atlas.
+together. The 10-second display bins start at multiples of 10 seconds relative
+to injection. A bin never mixes readings from before and after injection.
+Statistical comparisons use the original rows. Brief error spikes can disappear
+in the heatmap, so inspect the raw overview and error atlas.
 
 Correlations are calculated separately for reference/comparison periods, using
 both levels and first differences. No service dependency is inferred from them.

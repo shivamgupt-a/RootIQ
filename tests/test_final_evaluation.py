@@ -52,3 +52,53 @@ def test_test_partition_cannot_select_training_rows(runner):
     split["assignments"][0] = {"partition": "validation", "source_case": "ignored"}
     with pytest.raises(ValueError, match="25 unique test"):
         holdout_assignments(split, "test")
+
+
+def test_replay_checks_prediction_contents_without_replacing_files(runner, monkeypatch, tmp_path):
+    import verify_evaluations as audit
+
+    from rootiq.evaluation.splits import canonical_json
+
+    def save(relative, value):
+        path = tmp_path / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(canonical_json(value).encode())
+        return path
+
+    plan = {
+        "primary": "selected",
+        "comparison": "default",
+        "selected_protocol": {"score": 0.6},
+        "default_protocol": {"score": 0.2},
+    }
+    relative = "data/blind/i/metrics.parquet"
+    metrics = save(relative, {})
+    registry = {
+        "cases": [{"incident_id": "i", "inject_time": 5}],
+        "file_sha256": {relative: audit.digest(metrics)},
+    }
+    monkeypatch.setattr(audit, "load_metrics", lambda path: None)
+    monkeypatch.setattr(audit, "predict_statistical", lambda frame, onset, protocol: protocol)
+    batch = {
+        "provenance": {
+            "plan_sha256": audit.digest(save(audit.PLAN_PATH, plan)),
+            "registry_sha256": audit.digest(save(audit.REGISTRY_PATH, registry)),
+        },
+        "predictions": [
+            {"incident_id": "i", "candidate": "selected", "score": 0.6},
+            {"incident_id": "i", "candidate": "default", "score": 0.2},
+        ],
+    }
+    with pytest.raises(FileNotFoundError):
+        audit.replay_re1(tmp_path, plan, registry)
+    assert not (tmp_path / audit.PREDICTIONS_PATH).exists()
+    save(audit.PREDICTIONS_PATH, batch)
+    assert audit.replay_re1(tmp_path, plan, registry) == batch["predictions"]
+    batch["predictions"][1]["score"] = 0.9
+    path = save(audit.PREDICTIONS_PATH, batch)
+    with pytest.raises(ValueError, match="predictions"):
+        audit.replay_re1(tmp_path, plan, registry)
+    assert path.read_bytes() == canonical_json(batch).encode()
+    metrics.write_bytes(b"changed")
+    with pytest.raises(ValueError, match="metrics changed"):
+        audit.replay_re1(tmp_path, plan, registry)

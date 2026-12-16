@@ -149,9 +149,13 @@ def test_runner_checks_previous_predictions_and_keeps_labels_private(tmp_path, m
     saved = tmp_path / runner.PREDICTIONS_PATH
     saved.parent.mkdir(parents=True)
     (tmp_path / runner.REGISTRY_PATH).write_text(json.dumps(registry), encoding="utf-8")
-    rankings = json_safe_records(
-        predict_metrics(data, ONSET)["rankings"].assign(incident_id=IDENTIFIER)
-    )
+    tables = {
+        name: frame.assign(incident_id=IDENTIFIER)
+        for name, frame in predict_metrics(data, ONSET).items()
+    }
+    rankings = json_safe_records(tables["rankings"])
+    tables["incident_results"] = pd.DataFrame({"fault": ["hidden_fault"]})
+    tables["metric_evidence"]["fault"] = "hidden_fault"
     saved.write_text(json.dumps({"rankings": rankings}), encoding="utf-8")
 
     def verify(root, *, verify_only):
@@ -160,9 +164,10 @@ def test_runner_checks_previous_predictions_and_keeps_labels_private(tmp_path, m
             "registry_sha256": runner.digest(root / runner.REGISTRY_PATH),
             "predictions_sha256": runner.digest(saved),
             "protocol_sha256": "demo",
-        }, {}
+        }, tables
 
     monkeypatch.setattr(runner, "verify_test", verify)
+    monkeypatch.setattr("rootiq.diagnosis.predict_metrics", lambda *args: pytest.fail("rescored"))
     runner.run(tmp_path)
     output = tmp_path / runner.REPORT_PATH
     for page in output.iterdir():
@@ -173,3 +178,47 @@ def test_runner_checks_previous_predictions_and_keeps_labels_private(tmp_path, m
     saved.write_text(json.dumps({"rankings": rankings}), encoding="utf-8")
     with pytest.raises(ValueError, match="disagree"):
         runner.run(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        "duplicate",
+        "unsorted",
+        "missing_time",
+        "missing_onset",
+        "naive",
+        "infinity",
+        "boolean",
+        "duplicate_metric",
+    ],
+)
+def test_in_memory_input_cannot_bypass_telemetry_checks(invalid):
+    data = pd.DataFrame({"api_cpu": series(1.0, 5.0)}, index=TIMES)
+    onset = ONSET
+    if invalid == "duplicate":
+        data = data.iloc[[0] * 180 + [180] * 180 + [360]]
+    elif invalid == "unsorted":
+        data = data.iloc[::-1]
+    elif invalid == "missing_time":
+        data.index = TIMES.delete(1).insert(1, pd.NaT)
+    elif invalid == "missing_onset":
+        onset = pd.NaT
+    elif invalid == "naive":
+        onset = ONSET.tz_localize(None)
+        data.index = TIMES.tz_localize(None)
+    elif invalid == "infinity":
+        data.loc[ONSET:, "api_cpu"] = float("inf")
+    elif invalid == "boolean":
+        data = data.astype(bool)
+    else:
+        data = pd.concat([data, data], axis=1)
+    with pytest.raises(ValueError):
+        diagnose(IDENTIFIER, data, onset)
+
+
+def test_trends_end_before_boundary_and_never_mix_services():
+    result = explain(api_cpu=series(1.0, 5.0), db_mem=series(8.0, 1.0))
+    trends = {row["service"]: row["trend"] for row in result["evidence"]}
+    assert trends["api"] == [1.0] * 18 + [5.0] * 18
+    assert trends["db"] == [8.0] * 18 + [1.0] * 18

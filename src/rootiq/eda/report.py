@@ -11,6 +11,11 @@ from rootiq.data.schema import FAMILIES
 from rootiq.eda.analysis import IncidentEDA
 
 
+def _display_medians(frame, onset):
+    """Keep each ten-second heatmap bin entirely on one side of the onset."""
+    return frame.resample("10s", origin=onset, closed="left", label="left").median()
+
+
 def render_figures(
     result: IncidentEDA, coverage: pd.DataFrame, known_source: str, output: Path
 ) -> dict[str, Path]:
@@ -93,7 +98,7 @@ def render_figures(
             0.0,
             np.nan,
         )
-    display = z.resample("10s").median().loc[:, ordered]
+    display = _display_medians(z, result.onset).loc[:, ordered]
     transformed = np.sign(display.to_numpy()) * np.log10(1 + np.abs(display.to_numpy()))
     x = (display.index - result.onset).total_seconds() / 60
     fig, ax = plt.subplots(figsize=(15, 13), constrained_layout=True)
@@ -106,7 +111,7 @@ def render_figures(
         cmap=cmap,
         vmin=-3,
         vmax=3,
-        extent=(x.min(), x.max(), len(ordered) - 0.5, -0.5),
+        extent=(x.min(), x.max() + 10 / 60, len(ordered) - 0.5, -0.5),
         interpolation="nearest",
     )
     ax.set_yticks(range(len(ordered)), ordered, fontsize=8)
@@ -263,7 +268,14 @@ def narrative(result: IncidentEDA) -> list[str]:
             f"{result.window_minutes}-minute windows (raw difference {top.median_change:.6g})."
         )
     durations = ", ".join(str(n) for n in result.sensitivity.window_minutes.unique())
-    constant_names = ", ".join(stats.index[stats.full_constant])
+    constant_names = ", ".join(stats.index[stats.full_constant]) or "none"
+    adjacent = stats.adjacent_equal_fraction.dropna()
+    repeat_summary = (
+        f"The median fraction of equal adjacent readings was {adjacent.median():.1%}. "
+        "Consecutive measurements may reflect the same underlying update."
+        if len(adjacent)
+        else "No adjacent pairs of observed readings were available."
+    )
     baseline_constant = stats.index[stats.scale_policy.eq("constant_reference")].tolist()
     error_names = stats.index[stats.family.eq("error")]
     pre_all = result.frame.loc[result.frame.index < result.onset, error_names]
@@ -277,9 +289,7 @@ def narrative(result: IncidentEDA) -> list[str]:
         "Do not remove these features globally based on one development incident.",
         f"Constant or numerically constant in the recent reference: {len(baseline_constant)} "
         "metrics. Their standardized changes remain undefined; raw values are retained.",
-        f"Median adjacent-equal fraction across metrics: "
-        f"{stats.adjacent_equal_fraction.median():.1%}. A one-second recorded cadence "
-        "does not imply independent or newly refreshed measurements every second.",
+        repeat_summary,
         f"{int(stats.reference_lag1_pearson.abs().ge(0.8).sum())} metrics have absolute "
         "lag-1 correlation at least 0.8 in the reference window. Independent-row tests "
         "would overstate the available evidence.",
@@ -305,8 +315,7 @@ def narrative(result: IncidentEDA) -> list[str]:
                 f"difference is [{row.bootstrap_delta_ci_low:.6g}, "
                 f"{row.bootstrap_delta_ci_high:.6g}]. "
                 + (
-                    "It includes zero, so the point estimate alone is weak evidence of a "
-                    "stable latency increase."
+                    "It includes zero, so the direction of the latency change is uncertain."
                     if row.bootstrap_delta_ci_low <= 0 <= row.bootstrap_delta_ci_high
                     else "This is within-recording uncertainty, not evidence of causation."
                 )

@@ -4,14 +4,27 @@ import re
 
 import pandas as pd
 
+from rootiq.data.validation import validate_observations
 from rootiq.detection.statistical import json_safe_records
-from rootiq.evaluation.re2_test import predict_metrics
+from rootiq.evaluation.re2_test import FIELDS, predict_metrics
 from rootiq.evaluation.re2_training import TRAINING_MINUTES
 from rootiq.ranking.temporal import TemporalConfig
 
 WINDOW = 60 * TRAINING_MINUTES
 BIN = 10
 MIN_SAMPLES = TemporalConfig().fusion.min_metric_samples
+EVIDENCE_FIELDS = (
+    "service",
+    "metric",
+    "before_samples",
+    "after_samples",
+    "before_median",
+    "after_median",
+    "scale_policy",
+    "reference_scale",
+    "threshold",
+    "metric_score",
+)
 
 # These are investigation prompts, never inferred failure labels or repair actions.
 CHECKS = {
@@ -26,13 +39,18 @@ CHECKS = {
 }
 
 
-def _trend(series, onset):
-    """Nonoverlapping display bins. Missing intervals stay missing and never affect scoring."""
-    seconds = (series.index - onset).total_seconds()
-    inside = (seconds >= -WINDOW) & (seconds < WINDOW)
-    bins = ((seconds[inside] + WINDOW) // BIN).astype(int)
-    values = series.loc[inside].groupby(bins).median().reindex(range(2 * WINDOW // BIN))
-    return [None if pd.isna(value) else float(value) for value in values]
+def _trends(metrics, onset, names):
+    """Bin every displayed series together, keeping exact half-open interval boundaries."""
+    if not names:
+        return {}
+    width = pd.Timedelta(seconds=WINDOW)
+    window = metrics.loc[(metrics.index >= onset - width) & (metrics.index < onset + width), names]
+    bins = (window.index - (onset - width)) // pd.Timedelta(seconds=BIN)
+    values = window.groupby(bins).median().reindex(range(2 * WINDOW // BIN))
+    return {
+        name: [None if pd.isna(value) else float(value) for value in series]
+        for name, series in values.items()
+    }
 
 
 def _evidence(details):
@@ -80,14 +98,22 @@ def _actions(leaders, second, evidence):
 
 def diagnose(incident_id, metrics, onset):
     """Explain one opaque incident without receiving source names or evaluation labels."""
-    if not re.fullmatch(r"inc_[0-9a-f]{32}", incident_id):
+    validate_observations(metrics, onset)
+    return explain_scores(incident_id, metrics, onset, predict_metrics(metrics, onset))
+
+
+def explain_scores(incident_id, metrics, onset, tables):
+    """Use the three blind tables produced for this recording by predict_metrics."""
+    if not isinstance(incident_id, str) or not re.fullmatch(r"inc_[0-9a-f]{32}", incident_id):
         raise ValueError("Expected an opaque incident ID.")
-    tables = predict_metrics(metrics, onset)
-    records = _evidence(tables["metric_evidence"])
+    if set(tables) != {"metric_evidence", "service_evidence", "rankings"}:
+        raise ValueError("Expected only blind prediction tables.")
+    records = _evidence(tables["metric_evidence"][list(EVIDENCE_FIELDS)])
     evidence = {row["id"]: row for row in records}
     by_metric = {row["metric"]: row for row in records}
     strongest = tables["service_evidence"].set_index("service").strongest_metric
-    services = json_safe_records(tables["rankings"])
+    services = json_safe_records(tables["rankings"][list(FIELDS)])
+    trends = _trends(metrics, onset, strongest.dropna().tolist())
     for service in services:
         score = service["score"]
         service["evidence_id"] = None
@@ -102,7 +128,7 @@ def diagnose(incident_id, metrics, onset):
                 raise ValueError("Service score does not match the supporting metric.")
             service["evidence_id"] = source["id"]
             service["status"] = "ranked"
-            source["trend"] = _trend(metrics[name], onset)
+            source["trend"] = trends[name]
 
     ranked = [s for s in services if s["status"] == "ranked"]
     leaders = [s for s in ranked if s["score"] == ranked[0]["score"]]
