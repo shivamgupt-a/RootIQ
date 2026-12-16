@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Training', 'Validation', 'Test', 'Re2Development', 'Re2Training', 'Re2Validation')]
+    [ValidateSet('Training', 'Validation', 'Test', 'Re2Development', 'Re2Training', 'Re2Validation', 'Re2Test')]
     [string]$Partition = 'Training',
     [switch]$DownloadOnly
 )
@@ -14,7 +14,9 @@ $filenames = @('metrics.parquet')
 if ($Partition -like 'Re2*') {
     $stage = $Partition.Substring(3).ToLowerInvariant()
     $prepare = Join-Path $PSScriptRoot "prepare_re2_${stage}_set.py"
-    $filenames = @('metrics.parquet', 'logs.parquet', 'traces.parquet')
+    if ($Partition -ne 'Re2Test') {
+        $filenames = @('metrics.parquet', 'logs.parquet', 'traces.parquet')
+    }
 }
 $json = & $python -B $prepare --download-plan
 if ($LASTEXITCODE -ne 0) { throw "$Partition split verification failed." }

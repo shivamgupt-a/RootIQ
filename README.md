@@ -22,8 +22,9 @@ The [temporal graph study](#re2-temporal-graph-ranking) compares observed
 caller slowdowns with metric changes in the services they call.
 The [RE2 validation run](#re2-validation-results) retained metrics alone.
 Both eligible methods placed the injected service first in 18 of 18 validation
-recordings across six scenarios. The [final RE2 test protocol](#re2-final-test-protocol)
-locks this method before acquiring the 18 reserved recordings.
+recordings across six scenarios. On the [separate RE2 test set](#re2-final-test-results),
+metrics alone ranked the injected service first in **18 of 18 incidents**
+across six other scenarios. Both experiments used the known injection time.
 
 The first real incident has been prepared and inspected: 4,201 timestamps, 49
 metric columns, and a 70-minute observation window. See the measured
@@ -186,7 +187,7 @@ After freezing the plan above, run these commands from RootIQ.
 The graph needed more first-place hits to replace metrics alone. The tie
 retains **metrics alone**. These results cover six scenarios with three
 repetitions each and use a known injection time. They measure retrospective
-service ranking. Performance on the reserved RE2 test set is still unknown.
+service ranking. The test results below use separate service and fault combinations.
 
 Open `reports/generated/re2_validation/index.html` for the decision checks,
 per-scenario results and all eight methods. The [validation guide](docs/re2_validation.md)
@@ -203,14 +204,37 @@ recordings. Use the second command to verify an existing plan offline.
 ```
 
 Both commands replay validation and verify the saved selection. Metrics alone
-is both the selected method and the baseline, so the final evaluation will
-score it once. The metrics-only scorer reproduced the validation scores and
-ranks across 216 incident and service pairs. The final test will use one
-metrics file per incident and report Top-1 hits out of 18 as its primary result.
+is both the selected method and the baseline, so the final evaluation scores
+it once. The metrics-only scorer reproduced the validation scores and ranks
+across 216 incident and service pairs.
 
 The [public protocol](configs/re2_test_v1.json) fixes the scorer, windows and
 evaluation rules. The [test guide](docs/re2_test.md) describes the private plan
 and its safeguards. Neither command downloads or scores test recordings.
+
+## RE2 final test results
+
+After freezing the plan, run the following commands from RootIQ.
+
+```powershell
+.\scripts\download_training_set.ps1 -Partition Re2Test
+.\.venv\Scripts\python.exe -B scripts/run_re2_test.py
+```
+
+| Method | Top-1 | Top-3 | Top-5 | MRR | Abstentions | First-place ties |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Metrics alone | 18/18 | 18/18 | 18/18 | 1.000 | 0 | 0 |
+
+The scorer saved 217 service rankings before the evaluator joined labels.
+Each of the six held-out scenarios had three repetitions. In the closest
+case, a product catalogue delay, the injected service scored 0.99695 and the
+frontend scored 0.99506. These scores measure relative changes and carry no
+calibrated confidence estimate.
+
+Open `reports/generated/re2_test/index.html` for the six scenario results,
+closest rankings and incident evidence. The [test guide](docs/re2_test.md#held-out-results)
+explains the scope and offline verification. This small, known-onset experiment
+measures retrospective service localization. Live detection remains untested.
 
 ## Training comparison
 
