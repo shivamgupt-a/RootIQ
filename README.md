@@ -4,9 +4,32 @@ Evidence-based root-cause investigation for recorded microservice incidents.
 
 ## Current milestone
 
-RootIQ generates [incident diagnoses](#incident-diagnoses) for all 18 RE2
-test recordings. Open a diagnosis to see which service led, how its metrics
-changed, why the next candidate scored differently and what to inspect next.
+RootIQ can [replay recorded incidents](#historical-incident-replay) without
+receiving the injection time. Follow an alert from the first sustained shift
+to a service ranking and its supporting measurements. The earlier
+[known-onset diagnoses](#incident-diagnoses) remain available separately.
+
+## Historical incident replay
+
+After preparing the RE1 and RE2 development recordings and both scenario
+splits, run these commands from RootIQ in PowerShell.
+
+```powershell
+.\.venv\Scripts\python.exe -B scripts/run_replay.py
+Start-Process ".\reports\generated\replay\index.html"
+```
+
+Try recording 01 and move to **12:45**. The new alert and the diagnosis
+of an earlier alert arrived at the same second. Select each event to see
+which observations it used. **Restart** returns to the first sample.
+
+Across nine development recordings, the first qualifying alert arrived
+35–55 seconds after injection (median 45 seconds). The later diagnosis
+ranked the injected service first in eight cases and second in one.
+There were also **24 pre-injection alerts across six recordings**.
+These exploratory results use known labels only for the final comparison.
+The [replay guide](docs/replay.md) covers matching, alert volume,
+verification and the limitations of historical playback.
 
 ## Experiment history
 

@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Incident replay · RootIQ</title>
+<style>
+__STYLE__
+body{font-variant-numeric:tabular-nums}
+nav a{font-size:14px}
+button,select{font:inherit;font-size:14px;font-weight:600;border-radius:8px;padding:9px 13px;
+  border:1px solid #c6d4df;color:#19394d;background:white;cursor:pointer}
+button:hover,select:hover{background:#e9f6f4;border-color:#148375}
+button:disabled{opacity:.5;cursor:default}
+#play{background:#006b61;color:white;border-color:#006b61;min-width:82px}
+label{font-weight:600;font-size:14px}select{margin-left:6px;max-width:100%}
+h1{font-size:32px;margin:0}h2{margin:0 0 14px;font-size:19px}h3{font-size:20px;margin:8px 0}
+main{padding-top:24px}.panel{margin:18px 0;padding:16px 22px}
+#clock{font-size:25px;letter-spacing:-.5px}#clock small{font-weight:400}
+.plot{position:relative;margin-top:12px;background:#f4f8fa;border:1px solid #e5edf2;border-radius:6px}
+svg{height:100px;margin:0;width:100%}input{width:100%;accent-color:#00766a;cursor:pointer;margin:8px 0}
+.controls{gap:8px}.controls label{margin-left:auto}
+.split{display:grid;grid-template-columns:minmax(260px, .9fr) minmax(0,1.65fr);gap:18px}
+#history{overflow-y:auto;max-height:330px;display:grid;gap:7px}
+#history button{display:grid;text-align:left;grid-template-columns:54px 1fr;gap:4px;
+  align-items:center;border-radius:6px;font-weight:500}
+#history button[aria-pressed=true]{background:#e5f6f1;border-color:#168879}
+.alert{color:#994210}.diagnosis{color:#006a5f}
+#detail{overflow-wrap:anywhere}#detail p{font-size:15px}#detail .note{font-size:14px}
+#detail li{font-size:14px}#detail ul{padding-left:20px}
+#history small{display:block;font-size:13px;overflow-wrap:anywhere}
+#history b{font-size:13px}.key{display:inline-block;width:9px;height:9px;margin:0 5px 0 14px}
+#status{font-weight:600;color:#0a645b}footer{font-size:14px}
+@media(max-width:760px){.split{grid-template-columns:1fr}#history{max-height:170px}
+  .controls label{margin:0}main{padding-top:15px}.panel{padding-inline:14px}h1{font-size:26px}}
+</style>
+</head>
+<body>
+<header><nav><strong>Root<span>IQ</span></strong>
+<a href="replay.json">Replay data</a><a href="evaluation.json">Offline evaluation</a>
+</nav></header>
+<main>
+<div class="flex">
+  <div><div class="eyebrow">Development · Recorded metrics</div><h1>Incident replay</h1></div>
+  <label>Recording <select id="recording"></select></label>
+</div>
+<p class="note">Follow the alerts and inspect the evidence as it becomes available.
+Times run from the first measurement.</p>
+<noscript>Enable JavaScript for interactive playback or open the replay data above.</noscript>
+<article class="panel">
+  <div class="flex">
+    <strong id="clock"><span id="now"></span> <small id="total"></small></strong>
+    <span id="status"></span>
+    <small><i class="key" style="background:#148375"></i>Confirmed metrics
+    <i class="key" style="background:#c15916"></i>Alert</small>
+  </div>
+  <div class="plot">
+    <svg viewBox="0 0 1000 100" preserveAspectRatio="none" role="img"
+         aria-label="Number of confirmed metrics in each completed check">
+      <path stroke="#dae6ec" d="M0 25H1000M0 50H1000M0 75H1000"/>
+      <path id="bars" fill="#148375"/>
+      <path id="marks" stroke="#c15916" stroke-width="3"/>
+      <path id="cursor" stroke="#102c41" stroke-width="2"/>
+    </svg>
+  </div>
+  <input type="range" id="position" min="0" value="0" aria-label="Replay position">
+  <div class="flex controls">
+    <button id="play">Play</button><button id="restart">Restart</button>
+    <button id="next">Next event</button><button id="diagnosis">Next diagnosis</button>
+    <label>Speed <select id="speed"><option value="1">1×</option><option value="10">10×</option>
+    <option value="30" selected>30×</option><option value="60">60×</option></select></label>
+  </div>
+</article>
+<div class="split">
+  <article><h2>Event history</h2><div id="history"></div></article>
+  <article class="lead"><h2>Evidence</h2><div id="detail"></div></article>
+</div>
+<footer>
+A new alert needs six consecutive five-second shifts in the same direction.
+The detector estimates onset at the start of that run. A diagnosis compares three minutes
+on either side of that estimate. An early alert may reflect ordinary workload variation.
+Service rankings are hypotheses. This replay uses development recordings with no live connection.
+</footer>
+</main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const {runs, protocol} = JSON.parse($("data").textContent);
+const time = t => String(Math.floor(t/60)).padStart(2, "0") + ":" + String(t%60).padStart(2, "0");
+const number = n => Number(n.toPrecision(5)).toString();
+function add(parent, tag, text, css="") {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  el.className = css;
+  parent.append(el);
+  return el;
+}
+function title(event) {
+  return event.kind === "alert" ? Object.keys(event.signals).join(", ")
+    : event.result.leaders.join(" / ") || "No qualifying shift";
+}
+let run, timer, current = 0, selected = null, seen = [];
+function detail() {
+  const box = $("detail");
+  box.replaceChildren();
+  if (!selected) {
+    add(box, "p", "No events yet. Use Next event to advance to an alert.");
+    return;
+  }
+  const e = selected;
+  const key = e.alert_id + " · " + time(e.second);
+  if (e.kind === "alert") {
+    add(box, "div", "Alert " + key, "eyebrow alert");
+    add(box, "h3", "Sustained shift");
+    add(box, "p", "Estimated onset " + time(e.estimated_onset_s) +
+      ". Earliest diagnosis " + time(e.diagnosis_due_s) + ".", "note");
+    for (const [name,s] of Object.entries(e.signals)) {
+      add(box, "strong", name + (s.direction === "up" ? " ↑" : " ↓"));
+      add(box, "p", "Reference median " + number(s.reference_median) +
+        "  ·  Required shift > " + number(s.threshold), "note");
+      add(box, "p", s.bin_medians.map(number).join("   →   "));
+    }
+  } else {
+    const r = e.result;
+    add(box, "div", "Diagnosis " + key + " · " + r.outcome, "eyebrow");
+    add(box, "h3", title(e));
+    add(box, "p", r.explanation);
+    const list = add(box, "ul", "");
+    for (const row of r.services.filter(s => s.rank !== null).slice(0, 3)) {
+      const evidence = r.evidence.find(v => v.id === row.evidence_id);
+      add(list, "li", "#" + row.rank + "  " + row.service + "  ·  " + number(row.score)
+        + "  ·  " + evidence.metric);
+    }
+    for (const step of r.next_checks) add(box, "p", step.check, "note");
+  }
+}
+function historyList(events) {
+  seen = events;
+  const history = $("history");
+  history.replaceChildren();
+  if (!events.length) add(history, "small", "Waiting for a sustained shift.");
+  for (const event of events.slice().reverse()) {
+    const button = add(history, "button", "");
+    button.setAttribute("aria-pressed", String(event === selected));
+    add(button, "b", time(event.second));
+    const text = add(button, "span", "");
+    add(text, "b", event.alert_id + " · " + event.kind, event.kind);
+    add(text, "small", title(event));
+    button.onclick = () => {
+      pause();
+      selected = event;
+      for (const item of history.children) item.setAttribute("aria-pressed", String(item === button));
+      detail();
+    };
+  }
+  history.scrollTop = 0;
+  detail();
+}
+function draw(t, reset=false, focus=null) {
+  current = Math.max(0, Math.min(t, run.duration_s));
+  $("position").value = current;
+  $("position").setAttribute("aria-valuetext", time(current));
+  $("now").textContent = time(current);
+  const events = run.events.filter(e => e.second <= current);
+  if (reset || events.length !== seen.length) {
+    selected = focus || events.at(-1) || null;
+    historyList(events);
+  }
+  const checks = run.checks.filter(c => c.second <= current);
+  const last = checks.at(-1);
+  const warm = protocol.reference_s + protocol.support_s;
+  $("status").textContent = current < warm ? "Building reference · first check " + time(warm)
+    : !last || last.second < current - current % protocol.bin_s || !last.eligible
+    ? "Insufficient coverage" : last.confirmed + " confirmed · " + last.eligible + " eligible";
+  const x = t => 1000 * t / Math.max(1, run.duration_s);
+  const peak = Math.max(1, ...checks.map(c => c.confirmed));
+  const width = x(protocol.bin_s);
+  $("bars").setAttribute("d", checks.filter(c => c.confirmed).map(c =>
+    "M" + x(c.second) + " 100 v-" + (84*c.confirmed/peak) + " h-" + width + " V100 Z").join(""));
+  $("marks").setAttribute("d", events.filter(e => e.kind === "alert").map(e =>
+    "M" + x(e.second) + " 0 V14").join(""));
+  $("cursor").setAttribute("d", "M" + x(current) + " 0 V100");
+  $("next").disabled = $("diagnosis").disabled =
+    current === run.duration_s && selected === (events.at(-1) || null);
+  if (current === run.duration_s) pause();
+}
+function pause() {
+  clearInterval(timer);
+  timer = null;
+  $("play").textContent = "Play";
+}
+function openRecording() {
+  pause();
+  run = runs[Number($("recording").value)];
+  $("total").textContent = "/ " + time(run.duration_s);
+  $("position").max = run.duration_s;
+  draw(run.events[0]?.second ?? 0, true);
+}
+function jump(kind) {
+  pause();
+  // A new alert and the diagnosis of an earlier alert can share the same tick.
+  const index = run.events.indexOf(selected);
+  const event = run.events.find((e, i) => i > index && e.second >= current &&
+    (!kind || e.kind === kind));
+  draw(event?.second ?? run.duration_s, true, event);
+}
+$("restart").onclick = () => { pause(); draw(0, true); };
+$("next").onclick = () => jump();
+$("diagnosis").onclick = () => jump("diagnosis");
+$("position").oninput = e => { pause(); draw(Number(e.target.value), true); };
+$("play").onclick = () => {
+  if (timer) return pause();
+  if (current === run.duration_s) draw(0, true);
+  $("play").textContent = "Pause";
+  let stamp = performance.now(), elapsed = current;
+  timer = setInterval(() => {
+    const now = performance.now();
+    elapsed += (now - stamp) * Number($("speed").value) / 1000;
+    stamp = now;
+    if (Math.floor(elapsed) !== current) draw(Math.floor(elapsed));
+  }, 100);
+};
+runs.forEach((r, i) => {
+  const name = String(i+1).padStart(2, "0") + "  ·  " + r.incident_id.slice(4,12)
+    + "  ·  " + time(r.duration_s);
+  add($("recording"), "option", name).value = i;
+});
+$("recording").onchange = openRecording;
+openRecording();
+</script>
+</body>
+</html>
