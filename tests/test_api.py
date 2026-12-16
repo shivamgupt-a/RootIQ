@@ -100,6 +100,28 @@ def test_new_metrics_are_analyzed_without_being_saved():
         assert client.get("/v1/recordings").json() == []
 
 
+def test_optional_dashboard_only_serves_built_assets(tmp_path, monkeypatch):
+    build = tmp_path / "dist"
+    monkeypatch.setattr("rootiq.api.DASHBOARD", build)
+    with TestClient(analysis_app()) as api:
+        assert api.get("/").status_code == 404
+        assert api.get("/health").status_code == 200
+    assets = build / "assets"
+    assets.mkdir(parents=True)
+    (build / "index.html").write_text("<title>RootIQ</title>")
+    (assets / "app.js").write_text("/* app */")
+    (build / "other.txt").write_text("private")
+    with TestClient(analysis_app()) as api:
+        page = api.get("/")
+        assert page.text == "<title>RootIQ</title>"
+        assert page.headers["cache-control"] == "no-cache"
+        assert api.get("/assets/app.js").text == "/* app */"
+        assert api.get("/other.txt").status_code == 404
+        assert api.get("/assets/%2e%2e/other.txt").status_code == 404
+        assert api.get("/reports/generated/replay/replay.json").status_code == 404
+        assert api.get("/v1/recordings").json() == []
+
+
 def test_missing_values_remain_missing_and_coverage_is_checked(client):
     payload = {"incident_id": ID, "metrics": {"shop_cpu": [None] * 361}, "onset_s": 180}
     result = client.post("/v1/diagnose", json=payload).json()

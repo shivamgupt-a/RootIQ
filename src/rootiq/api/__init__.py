@@ -6,7 +6,8 @@ from typing import Annotated
 
 from fastapi import Body, Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
 from rootiq.diagnosis import diagnose
@@ -28,6 +29,7 @@ from .schemas import (
 )
 
 DEFAULT_ARCHIVE = Path("reports/generated/replay/replay.json")
+DASHBOARD = Path("dashboard/dist")
 MAX_BODY = 8 * 1024 * 1024
 EXAMPLE = {"incident_id": "inc_" + "0" * 32, "metrics": {"cart_cpu": [1] * 240 + [5] * 181}}
 
@@ -205,5 +207,13 @@ def create_app(replay_file: Path | None = DEFAULT_ARCHIVE) -> FastAPI:
         return analyze(
             body, lambda data, frame: diagnose(data.incident_id, frame, frame.index[data.onset_s])
         )
+
+    if (DASHBOARD / "index.html").is_file() and (DASHBOARD / "assets").is_dir():
+        # Keep the recording archive, private inputs and source tree outside the web root.
+        app.mount("/assets", StaticFiles(directory=DASHBOARD / "assets"), name="assets")
+
+        @app.get("/", include_in_schema=False)
+        async def dashboard():
+            return FileResponse(DASHBOARD / "index.html", headers={"Cache-Control": "no-cache"})
 
     return app

@@ -4,12 +4,34 @@ Evidence-based root-cause investigation for recorded microservice incidents.
 
 ## Current milestone
 
-RootIQ now serves anomaly detection, replay, rankings and evidence through
-a [local FastAPI backend](#local-rest-api). It can
-[replay recorded incidents](#historical-incident-replay) without
-receiving the injection time. Follow an alert from the first sustained shift
-to a service ranking and its supporting measurements. The earlier
-[known-onset diagnoses](#incident-diagnoses) remain available separately.
+The [React dashboard](docs/dashboard.md) lets you replay incidents, compare
+service rankings, inspect metric evidence and explore the reference service
+map. The [FastAPI backend](#local-rest-api) serves the dashboard and its data
+on the same port. Automatic replay works without the injection time.
+The earlier [known-onset diagnoses](#incident-diagnoses) remain available separately.
+
+## Run the dashboard
+
+After [Windows setup](#windows-setup), use Node.js 22.12+ and npm from
+the RootIQ directory. Build once and repeat the build after dashboard changes.
+
+```powershell
+npm.cmd --prefix dashboard ci --ignore-scripts
+npm.cmd --prefix dashboard run build
+```
+
+With the [development replay](#historical-incident-replay) already generated,
+start the server below. On a fresh checkout, substitute `rootiq.api:analysis_app`
+for `rootiq.api:create_app` to try a synthetic CPU shift without a dataset.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m uvicorn rootiq.api:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+Open [RootIQ](http://127.0.0.1:8000/). In recording 01, rewind from
+**15:15** to **15:14** to see the difference between a confirmed alert and
+a completed diagnosis. Follow [the dashboard walkthrough](docs/dashboard.md)
+to inspect evidence and interpret the service map.
 
 ## Local REST API
 
