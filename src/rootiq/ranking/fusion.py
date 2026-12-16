@@ -169,8 +169,12 @@ def rank_evidence(evidence: pd.DataFrame, method: str) -> pd.DataFrame:
     result = contributions.reindex(columns=SIGNALS).add_suffix("_contribution")
     result["available_signals"] = count
     result["score"] = contributions.sum(axis=1, min_count=1)
-    positive = result.score.where(result.score.gt(0))
-    # Use the last position in a tie, so alphabetic order cannot give ranking credit.
-    result["rank"] = positive.rank(method="max", ascending=False).astype("Int64")
+    return order_candidates(result)
+
+
+def order_candidates(result: pd.DataFrame) -> pd.DataFrame:
+    """Rank positive scores only, evaluating a tie at its last occupied position."""
     result = result.rename_axis("service").reset_index()
+    positive = result.score.where(result.score.gt(0))
+    result["rank"] = positive.rank(method="max", ascending=False).astype("Int64")
     return result.sort_values(["score", "service"], ascending=[False, True], ignore_index=True)

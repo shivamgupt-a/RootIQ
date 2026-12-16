@@ -206,3 +206,24 @@ def test_fusion_offline_registration_and_label_boundary(small_training, tmp_path
     hashes[f"data/blind/{identifier}/logs.parquet"] = "0" * 64
     with pytest.raises(ValueError, match="changed"):
         fusion.read_telemetry(tmp_path, identifier, hashes)
+
+
+def test_temporal_graph_report_without_cross_service_calls(small_training, tmp_path, monkeypatch):
+    import run_re2_temporal_graph as graph
+
+    prep, _ = small_training
+    prep.prepare(tmp_path)
+    monkeypatch.setattr(graph, "INPUTS", (prep.REGISTRY_PATH, prep.SPLIT_PATH))
+    summary, tables = graph.run(tmp_path)
+    assert summary["edge_checks"] == 0 and summary["incidents_with_temporal_support"] == 0
+    assert tables["comparison"].abstained.eq(2).all()
+    assert tables["paired_changes"].unchanged.eq(2).all()
+    output = tmp_path / "reports"
+    graph.report(output, summary, tables)
+    page = (output / "index.html").read_text(encoding="utf-8")
+    for name in tables:
+        assert f'href="{name}.csv"' in page
+        content = (output / f"{name}.csv").read_text(encoding="utf-8")
+        if name not in {"scenario_results", "incident_results"}:
+            assert "private" not in content
+        assert "private_trace" not in content and "private_span" not in content

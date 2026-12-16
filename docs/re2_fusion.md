@@ -116,8 +116,8 @@ Overall, the available average improved the root's rank in three incidents,
 worsened it in 26 and left it unchanged in 25. All three gains occurred in
 checkout delay. The small difference between metrics and metrics plus logs
 also needs independent evaluation. Keep metrics alone as the benchmark.
-The next experiment should test whether the timing of observed calls can
-distinguish caller symptoms from evidence at the callee. Keep validation
+The [temporal graph experiment](re2_temporal_graph.md) tests whether observed
+calls help distinguish caller symptoms from evidence at the callee. Keep validation
 and test telemetry reserved until the comparison and selection rules are frozen.
 
 ## Inspect the output

@@ -18,6 +18,8 @@ The [RE2 training audit](#re2-training-data) compares metric, log and trace
 coverage in matched windows across the training scenarios.
 The [evidence fusion study](#re2-evidence-fusion) measures how missing signals
 and service names affect rankings on those same 54 training incidents.
+The [temporal graph study](#re2-temporal-graph-ranking) compares observed
+caller slowdowns with metric changes in the services they call.
 
 The first real incident has been prepared and inspected: 4,201 timestamps, 49
 metric columns, and a 70-minute observation window. See the measured
@@ -117,6 +119,31 @@ Open `reports/generated/re2_fusion/index.html` to inspect changed rankings,
 individual score contributions and an exploratory check of frontend service
 names. The [method guide](docs/re2_fusion.md) explains all nine comparisons
 and walks through a currency delay. RE2 validation and test remain reserved.
+
+## RE2 temporal graph ranking
+
+After [RE2 training preparation](#re2-training-data), run the study offline.
+It rebuilds the graph for each recording using completed trace spans.
+
+```powershell
+.\.venv\Scripts\python.exe -B scripts/run_re2_temporal_graph.py
+```
+
+| Training method | First | Top three | Mean reciprocal rank |
+| --- | ---: | ---: | ---: |
+| Metrics alone | 48/54 | 53/54 | 0.934 |
+| Metrics with log and graph support | 46/54 | 54/54 | 0.923 |
+| Same method with strict timing | 43/54 | 51/54 | 0.874 |
+| Graph without logs, exploratory | 49/54 | 54/54 | 0.951 |
+
+Requiring the callee's metric change to confirm first removed support on
+133 of 146 otherwise qualifying calls across the incidents. The exploratory
+result is a one-incident gain over metrics alone. Keep metrics as the benchmark
+until independent validation. The study uses known injection times.
+
+Open `reports/generated/re2_temporal_graph/index.html` to inspect all eight
+methods and the timing checks. The [study guide](docs/re2_temporal_graph.md)
+explains the scoring rules, controls and a checkout-delay example.
 
 ## Training comparison
 

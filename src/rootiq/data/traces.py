@@ -51,15 +51,24 @@ def normalize_spans(frame: pd.DataFrame) -> pd.DataFrame:
     )
 
 
-def parent_links(spans: pd.DataFrame) -> pd.DataFrame:
+def parent_links(spans: pd.DataFrame, *, with_timing: bool = False) -> pd.DataFrame:
     """Join within a trace and preserve unresolved parent references for the audit."""
-    parents = spans[["trace_id", "span_id", "service"]].rename(
-        columns={"span_id": "parent_span_id", "service": "caller"}
+    parent_fields = ["trace_id", "span_id", "service"]
+    child_fields = ["trace_id", "parent_span_id", "service", "duration_us", "status_code"]
+    if with_timing:
+        parent_fields.extend(["duration_us", "end"])
+        child_fields.append("end")
+    parents = spans[parent_fields].rename(
+        columns={
+            "span_id": "parent_span_id",
+            "service": "caller",
+            "duration_us": "parent_duration_us",
+            "end": "parent_end",
+        }
     )
-    children = spans.loc[
-        spans.parent_span_id.notna(),
-        ["trace_id", "parent_span_id", "service", "duration_us", "status_code"],
-    ].rename(columns={"service": "callee"})
+    children = spans.loc[spans.parent_span_id.notna(), child_fields].rename(
+        columns={"service": "callee", "end": "child_end"}
+    )
     return children.merge(
         parents, on=["trace_id", "parent_span_id"], how="left", validate="many_to_one"
     )

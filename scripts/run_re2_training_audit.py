@@ -13,14 +13,15 @@ from rootiq.evaluation.re2_training import TRAINING_MINUTES, training_windows
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def read_telemetry(root, incident_id, hashes):
+def read_telemetry(root, incident_id, hashes, *, include_links=False):
     """Read and verify the blind fields shared by the training audit and ranking study."""
     blind = root / "data/blind" / incident_id
     metrics = load_metrics(blind / "metrics.parquet")
     logs = pd.read_parquet(blind / "logs.parquet", columns=["time", "service", "template_id"])
-    spans = pd.read_parquet(
-        blind / "traces.parquet", columns=["service", "start", "end", "duration_us", "status_code"]
-    )
+    columns = ["service", "start", "end", "duration_us", "status_code"]
+    if include_links:
+        columns.extend(["trace_id", "span_id", "parent_span_id"])
+    spans = pd.read_parquet(blind / "traces.parquet", columns=columns)
     for name in ("metrics", "logs", "traces"):
         file = blind / f"{name}.parquet"
         if digest(file) != hashes[file.relative_to(root).as_posix()]:

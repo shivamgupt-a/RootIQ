@@ -65,7 +65,7 @@ def predict(metrics, logs, spans, onset, config):
     }
 
 
-def score_training(root, registry, config):
+def score_training(root, registry, config, *, predictor=predict, include_links=False):
     cases = registry["cases"]
     if registry["purpose"] != "re2_training_only" or any(c["partition"] != "train" for c in cases):
         raise ValueError("Fusion requires the verified RE2 training partition.")
@@ -73,8 +73,10 @@ def score_training(root, registry, config):
     for position, case in enumerate(cases, 1):
         identifier = case["incident_id"]
         onset = pd.Timestamp(case["inject_time"], unit="s", tz="UTC")
-        telemetry = read_telemetry(root, identifier, registry["file_sha256"])
-        for name, frame in predict(*telemetry, onset, config).items():
+        telemetry = read_telemetry(
+            root, identifier, registry["file_sha256"], include_links=include_links
+        )
+        for name, frame in predictor(*telemetry, onset, config).items():
             frame.insert(0, "incident_id", identifier)
             parts.setdefault(name, []).append(frame)
         if position % 10 == 0:
@@ -82,14 +84,14 @@ def score_training(root, registry, config):
     return {name: pd.concat(frames, ignore_index=True) for name, frames in parts.items()}
 
 
-def evaluate(rankings, cases):
+def evaluate(rankings, cases, *, methods=(*METHODS, ALIAS_METHOD)):
     """Join labels after scoring. Include abstentions and unsupported roots in every denominator."""
     records = []
     groups = rankings.groupby(["incident_id", "method"]).indices
     for case in cases:
         identifier = case["incident_id"]
         root = case["root_cause_service"]
-        for method in (*METHODS, ALIAS_METHOD):
+        for method in methods:
             result = rankings.iloc[groups.get((identifier, method), [])]
             positive = result.loc[result.score.gt(0)]
             leaders = positive.loc[positive.score.eq(positive.score.max())]
