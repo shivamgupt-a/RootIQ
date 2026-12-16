@@ -178,6 +178,6 @@ The metric rule assigned positive scores to multiple services in 16 of 18
 recordings. The graph contributed to at least one service in 15 recordings
 without changing which service ranked first.
 
-These six scenarios provide limited evidence about generalization. The next
-step is to freeze the RE2 test protocol with the selection recorded above
-before acquiring the 18 reserved test recordings.
+These six scenarios provide limited evidence about generalization. The
+[final RE2 test protocol](re2_test.md) locks the selected method before
+acquiring the 18 reserved test recordings.

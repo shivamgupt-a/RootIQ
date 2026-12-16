@@ -22,7 +22,8 @@ The [temporal graph study](#re2-temporal-graph-ranking) compares observed
 caller slowdowns with metric changes in the services they call.
 The [RE2 validation run](#re2-validation-results) retained metrics alone.
 Both eligible methods placed the injected service first in 18 of 18 validation
-recordings across six scenarios. The 18 RE2 test recordings remain reserved.
+recordings across six scenarios. The [final RE2 test protocol](#re2-final-test-protocol)
+locks this method before acquiring the 18 reserved recordings.
 
 The first real incident has been prepared and inspected: 4,201 timestamps, 49
 metric columns, and a 70-minute observation window. See the measured
@@ -190,6 +191,26 @@ service ranking. Performance on the reserved RE2 test set is still unknown.
 Open `reports/generated/re2_validation/index.html` for the decision checks,
 per-scenario results and all eight methods. The [validation guide](docs/re2_validation.md)
 documents the blind predictions, saved selection and trace timing exception.
+
+## RE2 final test protocol
+
+After the validation run, freeze the final plan before acquiring any RE2 test
+recordings. Use the second command to verify an existing plan offline.
+
+```powershell
+.\.venv\Scripts\python.exe -B scripts/freeze_re2_test.py --freeze-plan
+.\.venv\Scripts\python.exe -B scripts/freeze_re2_test.py --verify-only
+```
+
+Both commands replay validation and verify the saved selection. Metrics alone
+is both the selected method and the baseline, so the final evaluation will
+score it once. The metrics-only scorer reproduced the validation scores and
+ranks across 216 incident and service pairs. The final test will use one
+metrics file per incident and report Top-1 hits out of 18 as its primary result.
+
+The [public protocol](configs/re2_test_v1.json) fixes the scorer, windows and
+evaluation rules. The [test guide](docs/re2_test.md) describes the private plan
+and its safeguards. Neither command downloads or scores test recordings.
 
 ## Training comparison
 

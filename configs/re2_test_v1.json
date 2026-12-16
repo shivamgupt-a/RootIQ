@@ -1,0 +1,75 @@
+{
+  "baseline": "metrics",
+  "dataset": "RE2-OB",
+  "dataset_revision": "8b6c06a7a15bcecdbf70b611a13b789c5925dc17",
+  "evaluation": {
+    "abstain": "no_positive_score",
+    "blind_fields": [
+      "incident_id",
+      "service",
+      "method",
+      "available_signals",
+      "score",
+      "rank"
+    ],
+    "denominator": "all_assigned_incidents",
+    "group_by": "scenario_group",
+    "incomplete_pairs": "reject",
+    "inventory": "all_services_in_metric_columns",
+    "label_join": "after_all_blind_predictions",
+    "metrics": [
+      "top_1",
+      "top_3",
+      "top_5",
+      "mrr",
+      "abstained",
+      "top_ties"
+    ],
+    "mrr_comparison": "exact_reciprocal_ranks",
+    "predictions": "persist_complete_batch_before_label_join",
+    "primary_metric": "top_1",
+    "report": [
+      "incident",
+      "scenario_group",
+      "overall"
+    ],
+    "ties": "last_occupied_rank",
+    "unit": "incident",
+    "unranked": "zero_credit_for_missing_or_nonpositive_root"
+  },
+  "incidents": 18,
+  "index_sha256": "ec0008c90d0c97076bc98370ac824c3c5a49be95d00bd6d6044ea8061861d271",
+  "inputs_sha256": {
+    "scripts/freeze_re2_test.py": "0eb03ddc207262bfc44cdf327f3cc664e9245edf3e88c74f4b817e2753d9ab61",
+    "scripts/prepare_re2_validation_set.py": "ef85c944a13fa198032530e24f53b535b2b1d8957cd1b2c16fc2950e112080b1",
+    "scripts/run_re2_validation.py": "dea4d63c684f19c6a709a19de4c8c1250ed5e7b0128f761cf9ac00df2a70428a",
+    "src/rootiq/detection/statistical.py": "e0b92de627d88f48d34d728373e2954392fc68f4d21af645fc24ea58d9be5603",
+    "src/rootiq/evaluation/re2_test.py": "b505adc1bd1769912fd01c70b6e15595bb45236b590a23aa8a91db5a6ed90deb"
+  },
+  "methods": [
+    "metrics"
+  ],
+  "modalities": [
+    "metrics"
+  ],
+  "partition": "test",
+  "predictor": "rootiq.evaluation.re2_test.predict_metrics",
+  "primary": "metrics",
+  "repetitions_per_scenario": 3,
+  "scenarios": 6,
+  "schema_version": 1,
+  "scoring": {
+    "min_metric_samples": 120,
+    "relative_scale_floor": 0.05,
+    "scale_multiplier": 3.0
+  },
+  "selection": "locked_after_validation_no_reselection",
+  "split_sha256": "4d4478182ff51ff94885311b93d2b39420e4c902f48637270e4ca5eae3a48739",
+  "validation_protocol_sha256": "eae0dca38002a534ce4bab76623a25285053ad9fe6fda5d50d81ded41d8c926f",
+  "windows": {
+    "alignment": "known_injection_time",
+    "interval": "start_inclusive_stop_exclusive",
+    "seconds_each_side": 180,
+    "service_names": "exact"
+  }
+}
