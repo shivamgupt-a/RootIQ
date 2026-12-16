@@ -1,0 +1,6 @@
+**
+!requirements-lock.txt
+!requirements-api.txt
+!src/
+!src/rootiq/
+!src/rootiq/**/*.py

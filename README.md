@@ -4,10 +4,36 @@ Evidence-based root-cause investigation for recorded microservice incidents.
 
 ## Current milestone
 
-RootIQ can [replay recorded incidents](#historical-incident-replay) without
+RootIQ now serves anomaly detection, replay, rankings and evidence through
+a [local FastAPI backend](#local-rest-api). It can
+[replay recorded incidents](#historical-incident-replay) without
 receiving the injection time. Follow an alert from the first sustained shift
 to a service ranking and its supporting measurements. The earlier
 [known-onset diagnoses](#incident-diagnoses) remain available separately.
+
+## Local REST API
+
+After [Windows setup](#windows-setup), try the API without a dataset. Run
+this command in PowerShell from the RootIQ directory.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m uvicorn rootiq.api:analysis_app --factory --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+Open [interactive API docs](http://127.0.0.1:8000/docs). Select
+`POST /v1/replay`, choose **Try it out** and execute the supplied example.
+The sample CPU shift raises an alert at second 270. A diagnosis follows at
+second 420. Stop the server with **Ctrl+C**.
+
+With a [generated replay](#historical-incident-replay), run the following
+command to include the nine development recordings in the same API.
+
+```powershell
+.\.venv\Scripts\python.exe -B -m uvicorn rootiq.api:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log
+```
+
+The [API guide](docs/api.md) includes PowerShell examples, playback clock
+rules, error responses and the optional read-only container setup.
 
 ## Historical incident replay
 
@@ -458,8 +484,8 @@ Explicit interpreter paths avoid PowerShell activation-policy changes.
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt
-.\.venv\Scripts\python.exe -m pip install -e ".[dev]" --no-deps
+.\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt -r requirements-api.txt
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,api]" --no-deps
 .\.venv\Scripts\python.exe -m pytest
 .\.venv\Scripts\python.exe -m ruff check .
 ```
@@ -495,9 +521,10 @@ transfers were reset. The audit documents direct pinned downloads followed by
 After preparing multiple incidents, use `inspect_initial_data.py --metrics`
 with the particular blind `metrics.parquet` path you want to inspect.
 
-Private data is trusted preparation/evaluation input. Diagnosis components must
-receive only blind telemetry. This is a logical boundary at this stage; operating
-system/container isolation will be added when the API is introduced.
+Private data stays in the preparation and evaluation workflow. The API accepts
+metrics in memory and can load the blind replay JSON. A local Python process
+inherits your account's filesystem permissions. The optional API container
+mounts only that one replay file and excludes the dataset from its build.
 
 The first incident is explicitly development-only. It must not become a held-out
 test incident after its labels and telemetry have been inspected.
