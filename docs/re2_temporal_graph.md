@@ -105,9 +105,9 @@ ten times and left it unchanged in 43 incidents.
 After inspecting the initial results, we repeated the two graph comparisons
 without log support. The graph without the ordering constraint improved the
 metric baseline's rank five times and worsened it once. The net gain in
-first-place hits was one. Keep this as an exploratory candidate. Freeze
-the validation candidates, evaluation metrics and selection rule before
-opening new telemetry. Repetitions of the same scenario are related.
+first-place hits was one. This exploratory result motivated the
+[frozen validation comparison](re2_validation.md) with metrics alone.
+Repetitions of the same scenario are related.
 
 ### A case where timing helped
 

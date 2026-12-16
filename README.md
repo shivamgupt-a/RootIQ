@@ -20,6 +20,8 @@ The [evidence fusion study](#re2-evidence-fusion) measures how missing signals
 and service names affect rankings on those same 54 training incidents.
 The [temporal graph study](#re2-temporal-graph-ranking) compares observed
 caller slowdowns with metric changes in the services they call.
+The [RE2 validation protocol](#re2-validation-protocol) fixes the candidates
+and selection rule before any validation or test recordings are downloaded.
 
 The first real incident has been prepared and inspected: 4,201 timestamps, 49
 metric columns, and a 70-minute observation window. See the measured
@@ -144,6 +146,26 @@ until independent validation. The study uses known injection times.
 Open `reports/generated/re2_temporal_graph/index.html` to inspect all eight
 methods and the timing checks. The [study guide](docs/re2_temporal_graph.md)
 explains the scoring rules, controls and a checkout-delay example.
+
+## RE2 validation protocol
+
+After preparing the training data, run these commands offline from RootIQ
+before downloading any RE2 holdout recordings.
+
+```powershell
+.\.venv\Scripts\python.exe -B scripts/freeze_re2_validation.py --freeze-plan
+.\.venv\Scripts\python.exe -B scripts/freeze_re2_validation.py --verify-only
+```
+
+The [versioned protocol](configs/re2_validation_v1.json) fixes the scoring
+code, three-minute windows and eight comparison methods. The private plan
+binds those rules to 18 validation incidents across six scenarios.
+Only `metrics` and `graph_no_logs` can be selected. The graph must improve
+first-place hits while preserving top-three hits and mean reciprocal rank
+without increasing abstentions. Otherwise metrics alone wins.
+
+Both commands leave validation and test telemetry unopened. See the
+[protocol guide](docs/re2_validation.md) for the safeguards and decision rule.
 
 ## Training comparison
 

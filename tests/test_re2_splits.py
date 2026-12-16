@@ -256,3 +256,89 @@ def test_training_download_plan_uses_exact_frozen_partition(project, tmp_path):
     path.write_bytes(path.read_bytes() + b" ")
     with pytest.raises(ValueError, match="checksum"):
         training_plan(tmp_path)
+
+
+@pytest.fixture
+def reviewed_plan(project, tmp_path, monkeypatch):
+    """Use the real metadata reconstruction and stand in for the 378 training files."""
+    import freeze_re2_validation as runner
+
+    project.audit(tmp_path, verify_only=False)
+    split = project_split(tmp_path)
+    scoring = "scoring.py"
+    (tmp_path / scoring).write_bytes(b"# unchanged")
+    (tmp_path / runner.REGISTRY_PATH).write_bytes(b"{}")
+    monkeypatch.setattr(runner, "PROTECTED_FILES", (scoring,))
+
+    def training(root, *, verify_only):
+        assert verify_only
+        return {"split_sha256": runner.digest(root / SPLIT_PATH)}
+
+    monkeypatch.setattr(runner, "prepare", training)
+    runner.publish_json(tmp_path / runner.PROTOCOL_PATH, runner.protocol(tmp_path, split))
+    return runner, split
+
+
+def test_freeze_and_verify_exact_assignments_without_holdout_reads(
+    reviewed_plan, tmp_path, monkeypatch
+):
+    runner, split = reviewed_plan
+    path = tmp_path / runner.PLAN_PATH
+    original = pd.read_parquet
+
+    def metadata_only(file, **kwargs):
+        assert file == tmp_path / INDEX_PATH
+        return original(file, **kwargs)
+
+    monkeypatch.setattr(pd, "read_parquet", metadata_only)
+    with pytest.raises(FileNotFoundError, match="Missing RE2 validation"):
+        runner.validation_plan(tmp_path)
+    assert not path.exists()
+    frozen = runner.validation_plan(tmp_path, freeze=True)
+    assert frozen["assignments"] == [
+        r for r in split["assignments"] if r["partition"] == "validation"
+    ]
+    assert len(frozen["assignments"]) == 18
+    created = path.stat().st_mtime_ns
+    # Later acquisition must not prevent checking the existing plan.
+    holdout = tmp_path / "data/private/raw" / frozen["assignments"][0]["source_case"]
+    holdout.mkdir()
+    (holdout / "metrics.parquet").write_bytes(b"must never be parsed")
+    assert (
+        runner.validation_plan(tmp_path) == runner.validation_plan(tmp_path, freeze=True) == frozen
+    )
+    assert path.stat().st_mtime_ns == created
+    path.unlink()
+    with pytest.raises(ValueError, match="acquisition"):
+        runner.validation_plan(tmp_path, freeze=True)
+    assert not path.exists()
+
+
+@pytest.mark.parametrize("partition", ["validation", "test"])
+def test_early_acquisition_blocks_first_freeze(reviewed_plan, tmp_path, partition):
+    runner, split = reviewed_plan
+    name = next(r["source_case"] for r in split["assignments"] if r["partition"] == partition)
+    (tmp_path / "data/private/raw" / name).mkdir()
+    with pytest.raises(ValueError, match="acquisition"):
+        runner.validation_plan(tmp_path, freeze=True)
+    assert not (tmp_path / runner.PLAN_PATH).exists()
+
+
+@pytest.mark.parametrize("change", ["code", "public", "private", "registry"])
+def test_existing_validation_plan_refuses_drift(reviewed_plan, tmp_path, change):
+    runner, _ = reviewed_plan
+    runner.validation_plan(tmp_path, freeze=True)
+    path = tmp_path / runner.PLAN_PATH
+    target = {
+        "code": "scoring.py",
+        "public": runner.PROTOCOL_PATH,
+        "private": runner.PLAN_PATH,
+        "registry": runner.REGISTRY_PATH,
+    }[change]
+    file = tmp_path / target
+    file.write_bytes(file.read_bytes() + b" ")
+    saved = path.read_bytes()
+    for freeze in (True, False):
+        with pytest.raises(ValueError, match="protocol|plan differs"):
+            runner.validation_plan(tmp_path, freeze=freeze)
+        assert path.read_bytes() == saved

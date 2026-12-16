@@ -1,0 +1,107 @@
+{
+  "dataset": "RE2-OB",
+  "dataset_revision": "8b6c06a7a15bcecdbf70b611a13b789c5925dc17",
+  "evaluation": {
+    "abstain": "no_positive_score",
+    "group_by": "scenario_group",
+    "incomplete_pairs": "reject",
+    "label_join": "after_all_blind_predictions",
+    "metrics": [
+      "top_1",
+      "top_3",
+      "top_5",
+      "mrr",
+      "abstained",
+      "top_ties"
+    ],
+    "mrr_comparison": "exact_reciprocal_ranks",
+    "ties": "last_occupied_rank",
+    "unit": "incident",
+    "unranked": "zero_credit_for_missing_or_nonpositive_root"
+  },
+  "incidents": 18,
+  "index_sha256": "ec0008c90d0c97076bc98370ac824c3c5a49be95d00bd6d6044ea8061861d271",
+  "inputs_sha256": {
+    "requirements-lock.txt": "66eebf7f0d654f72225e59d1ec0cf3c17551b94f1c6c020cb61b57ecff4bd43b",
+    "scripts/freeze_re2_validation.py": "ab1dc67e67810e287c8bae7dfd0081401fd96fc30cc7c8f270557601d7175181",
+    "scripts/prepare_re2_development_set.py": "216fa595f1d7b0cae91df8b084bf1be4082938358569d7c2f825079dcc579e05",
+    "scripts/prepare_re2_training_set.py": "8fd5a461473a75b9a6a141284c8ccab8acbc99e398aa1cad2fa9c67d2b154e2e",
+    "scripts/prepare_training_set.py": "89eca12713d2a6f9e7aa23cf6c55f67f7de7f2d1d199d4793e691ea2122b0d58",
+    "scripts/run_re2_fusion.py": "4ec2cd119e4b143fb9bb77a3afbf0b84c447147ff1a51500e8fa9b73cff9027d",
+    "scripts/run_re2_temporal_graph.py": "a66b95c303b84156387c1d79525982ac2bd70ef880d3f6eda02e224920bdeed3",
+    "scripts/run_re2_training_audit.py": "e5fbc32f698509c831ac8ebf0859171bf75fef228dc5eab979d84a00456e5aae",
+    "src/rootiq/data/__init__.py": "782520c6ab746b41a83fdc9b283731f8c4cfc78d303f4351c6049421f0753de2",
+    "src/rootiq/data/logs.py": "05911308c611ecdebd792a822e79b2da193a7d859fb8b3bfc962617e95259029",
+    "src/rootiq/data/metrics.py": "adbe283f52887c2a12b531ec27d98a5695068cfd3a365d538b85cc5a68195ba4",
+    "src/rootiq/data/schema.py": "5f2695465727748021b1516c7db632f2ed5ba465ee67fa031db1d83a07ff90f9",
+    "src/rootiq/data/traces.py": "d5b5bde9079740728a492ceaee84d92c97722714e7578108c1d5e125f16afb20",
+    "src/rootiq/evaluation/re2.py": "98b80bb2afa8b807387c98d5fba5852388c94da5b715b84fadca8ef2903f3493",
+    "src/rootiq/evaluation/re2_splits.py": "5e5b203e156aaf1f102830ca1d5dd92348db44343ce53855f1060b36d58be77e",
+    "src/rootiq/evaluation/re2_training.py": "371ad1a6f77d47d4d81679f648fc438ff8b3fc703026bdd1183e4cc08f6910fe",
+    "src/rootiq/evaluation/re2_validation.py": "13fff1453ccce43d4bab21964b2bd281bfd0306de5621345e3b9b91185ddb94e",
+    "src/rootiq/evaluation/splits.py": "58b2bccc7bfa5e08fd7fc40beff19607509715611e4a03d34aa07a4854d33da9",
+    "src/rootiq/preprocessing/statistics.py": "4ec18a21fee9b61371ca31c1c05645070800a875953b0ff2d0de4bc75a14b7b3",
+    "src/rootiq/ranking/fusion.py": "c76ef99651580ec64f9513dd21693cb3ad38abe217e9c1262d1156f7b742bbc7",
+    "src/rootiq/ranking/temporal.py": "4bb98fc3caf9f9c5ee4068792ea561d65df98bf52cc8cbfe58119cd74d189292"
+  },
+  "methods": [
+    "metrics",
+    "metrics_logs",
+    "available",
+    "local",
+    "graph",
+    "temporal_graph",
+    "graph_no_logs",
+    "temporal_no_logs"
+  ],
+  "partition": "validation",
+  "predictor": "run_re2_temporal_graph.predict",
+  "repetitions_per_scenario": 3,
+  "scenarios": 6,
+  "schema_version": 1,
+  "scoring": {
+    "bin_seconds": 10,
+    "edge_weight": 0.25,
+    "fusion": {
+      "event_deadband": 0.2,
+      "min_events": 30,
+      "min_metric_samples": 120,
+      "recurring_template_count": 5,
+      "relative_scale_floor": 0.05,
+      "scale_multiplier": 3.0
+    },
+    "log_weight": 0.25,
+    "max_lag_seconds": 60,
+    "min_calls_per_bin": 3,
+    "min_metric_samples_per_bin": 8,
+    "persistence_bins": 2
+  },
+  "selection": {
+    "baseline": "metrics",
+    "challenger": "graph_no_logs",
+    "otherwise": "metrics",
+    "report_only": [
+      "metrics_logs",
+      "available",
+      "local",
+      "graph",
+      "temporal_graph",
+      "temporal_no_logs"
+    ],
+    "require_all": [
+      "more_top_1_hits",
+      "no_fewer_top_3_hits",
+      "no_lower_mrr",
+      "no_more_abstentions"
+    ]
+  },
+  "split_sha256": "4d4478182ff51ff94885311b93d2b39420e4c902f48637270e4ca5eae3a48739",
+  "windows": {
+    "alignment": "known_injection_time",
+    "call_graph": "direct_same_trace_links_within_each_window",
+    "interval": "start_inclusive_stop_exclusive",
+    "seconds_each_side": 180,
+    "service_names": "exact",
+    "spans": "start_inside_and_finish_by_stop"
+  }
+}
