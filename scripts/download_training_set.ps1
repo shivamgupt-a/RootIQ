@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('Training', 'Validation', 'Test', 'Re2Development', 'Re2Training')]
+    [ValidateSet('Training', 'Validation', 'Test', 'Re2Development', 'Re2Training', 'Re2Validation')]
     [string]$Partition = 'Training',
     [switch]$DownloadOnly
 )
@@ -11,8 +11,8 @@ $project = (Resolve-Path -LiteralPath (Split-Path -Parent $PSScriptRoot)).Path
 $python = Join-Path $project '.venv\Scripts\python.exe'
 $prepare = Join-Path $PSScriptRoot "prepare_$($Partition.ToLowerInvariant())_set.py"
 $filenames = @('metrics.parquet')
-if ($Partition -in @('Re2Development', 'Re2Training')) {
-    $stage = if ($Partition -eq 'Re2Training') { 'training' } else { 'development' }
+if ($Partition -like 'Re2*') {
+    $stage = $Partition.Substring(3).ToLowerInvariant()
     $prepare = Join-Path $PSScriptRoot "prepare_re2_${stage}_set.py"
     $filenames = @('metrics.parquet', 'logs.parquet', 'traces.parquet')
 }
@@ -56,7 +56,7 @@ if ($DownloadOnly) {
     Write-Output "Downloaded $count new $Partition files."
     return
 }
-if ($Partition -in @('Re2Development', 'Re2Training')) {
+if ($Partition -like 'Re2*') {
     Write-Output "Downloaded $count new $Partition files."
     & $python -B $prepare --prepare
     if ($LASTEXITCODE -ne 0) { throw "$Partition preparation failed." }

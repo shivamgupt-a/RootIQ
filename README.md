@@ -20,8 +20,9 @@ The [evidence fusion study](#re2-evidence-fusion) measures how missing signals
 and service names affect rankings on those same 54 training incidents.
 The [temporal graph study](#re2-temporal-graph-ranking) compares observed
 caller slowdowns with metric changes in the services they call.
-The [RE2 validation protocol](#re2-validation-protocol) fixes the candidates
-and selection rule before any validation or test recordings are downloaded.
+The [RE2 validation run](#re2-validation-results) retained metrics alone.
+Both eligible methods placed the injected service first in 18 of 18 validation
+recordings across six scenarios. The 18 RE2 test recordings remain reserved.
 
 The first real incident has been prepared and inspected: 4,201 timestamps, 49
 metric columns, and a 70-minute observation window. See the measured
@@ -120,7 +121,7 @@ These comparisons use the known injection time and cover training only.
 Open `reports/generated/re2_fusion/index.html` to inspect changed rankings,
 individual score contributions and an exploratory check of frontend service
 names. The [method guide](docs/re2_fusion.md) explains all nine comparisons
-and walks through a currency delay. RE2 validation and test remain reserved.
+and walks through a currency delay. This comparison uses training data only.
 
 ## RE2 temporal graph ranking
 
@@ -140,8 +141,8 @@ It rebuilds the graph for each recording using completed trace spans.
 
 Requiring the callee's metric change to confirm first removed support on
 133 of 146 otherwise qualifying calls across the incidents. The exploratory
-result is a one-incident gain over metrics alone. Keep metrics as the benchmark
-until independent validation. The study uses known injection times.
+result is a one-incident gain over metrics alone. This motivated the validation
+comparison below. The study uses known injection times.
 
 Open `reports/generated/re2_temporal_graph/index.html` to inspect all eight
 methods and the timing checks. The [study guide](docs/re2_temporal_graph.md)
@@ -166,6 +167,29 @@ without increasing abstentions. Otherwise metrics alone wins.
 
 Both commands leave validation and test telemetry unopened. See the
 [protocol guide](docs/re2_validation.md) for the safeguards and decision rule.
+
+## RE2 validation results
+
+After freezing the plan above, run these commands from RootIQ.
+
+```powershell
+.\scripts\download_training_set.ps1 -Partition Re2Validation
+.\.venv\Scripts\python.exe -B scripts/run_re2_validation.py
+```
+
+| Eligible method | First | Top three | Mean reciprocal rank | Abstentions |
+| --- | ---: | ---: | ---: | ---: |
+| Metrics alone | 18/18 | 18/18 | 1.000 | 0 |
+| Graph without logs | 18/18 | 18/18 | 1.000 | 0 |
+
+The graph needed more first-place hits to replace metrics alone. The tie
+retains **metrics alone**. These results cover six scenarios with three
+repetitions each and use a known injection time. They measure retrospective
+service ranking. Performance on the reserved RE2 test set is still unknown.
+
+Open `reports/generated/re2_validation/index.html` for the decision checks,
+per-scenario results and all eight methods. The [validation guide](docs/re2_validation.md)
+documents the blind predictions, saved selection and trace timing exception.
 
 ## Training comparison
 

@@ -94,6 +94,90 @@ rank two. A missing or unranked injected service contributes zero to all hit
 counts and reciprocal rank. A method abstains when no service has a positive
 score. Every incident stays in the denominator.
 
-The next stage will prepare the 18 validation recordings under this plan,
-save blind predictions, apply the rule and record the selection before any
-test recordings are acquired.
+## Reproduce the selection
+
+After the offline checks above, use PowerShell from RootIQ.
+
+```powershell
+.\scripts\download_training_set.ps1 -Partition Re2Validation
+.\.venv\Scripts\python.exe -B scripts/prepare_re2_validation_set.py --verify-only
+.\.venv\Scripts\python.exe -B scripts/run_re2_validation.py
+```
+
+The downloader requests metrics, logs and traces for the 18 validation
+assignments only. It skips cached files. Preparation checks for duplicate
+sources within validation and against training, assigns opaque incident IDs
+and verifies each blind export against its source. The registry at
+`data/private/re2_validation_set.json` covers 54 source files, 54 blind
+exports and 18 blind incident manifests.
+
+The runner passes blind telemetry and known injection times to the frozen
+scorer. It saves 1,872 service scores covering 18 recordings, 13 observed
+service names per recording and eight methods. The evaluator reads this
+batch back before joining the injected service and fault. The two local
+records below are created once under `data/private/splits/`.
+
+| File | Contents |
+| --- | --- |
+| `re2_validation_predictions_v1.json` | Blind scores, ranks, contributions and input hashes |
+| `selected_re2_method_v1.json` | Selected method, four decision checks, aggregate and scenario results and prediction hash |
+
+Reruns recompute the scores and verify the existing records byte for byte.
+The HTML report, seven CSV tables and JSON summary are regenerated under
+`reports/generated/re2_validation/`. Git ignores these outputs and private
+records. A new checkout assigns new opaque IDs, so compare aggregate scores
+across checkouts and file hashes within the original checkout.
+
+### Trace timing exception
+
+During preparation, the second checkout memory recording had 327,148 spans.
+Of these, 42,510 started after the last metric second. The first late start
+was 284.000221 seconds after injection, beyond the 180-second scoring window.
+The training exporter would reject this recording. Before scoring, we added
+a validation-only check for the exact trace file with SHA-256
+`e126fdd6b5d0bb5d8cb83aa0658234bdf047eabcc3c045ff0fc99078f2b1f408`.
+It requires the expected late count, no early starts and full metric coverage
+through the scoring window. Other files retain the original bounds checks.
+
+All rows were preserved. Scoring this recording with and without the late
+spans produced identical service, metric and edge evidence and the same 104
+ranking rows. The frozen scorer, time windows and selection rule stayed unchanged.
+
+## Validation results
+
+| Method | First | Top three | Top five | MRR | Eligible |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `metrics` | 18 | 18 | 18 | 1.0000 | Yes |
+| `graph_no_logs` | 18 | 18 | 18 | 1.0000 | Yes |
+| `metrics_logs` | 16 | 18 | 18 | 0.9444 | No |
+| `available` | 5 | 13 | 18 | 0.5481 | No |
+| `local` | 17 | 18 | 18 | 0.9722 | No |
+| `graph` | 17 | 18 | 18 | 0.9722 | No |
+| `temporal_graph` | 16 | 18 | 18 | 0.9444 | No |
+| `temporal_no_logs` | 17 | 18 | 18 | 0.9722 | No |
+
+**Selected method — `metrics`.** Neither eligible method missed a first-place
+hit, so the graph could not satisfy the strict improvement requirement.
+All eight methods had zero abstentions and zero ties for first within
+individual rankings.
+
+Both eligible methods scored 3/3 first-place hits in each scenario.
+
+| Injected service | Fault | Strongest metric for the injected service across three runs |
+| --- | --- | --- |
+| checkoutservice | mem | Memory twice, CPU once |
+| currencyservice | disk | Disk I/O twice, 90th percentile latency once |
+| currencyservice | socket | 50th percentile latency twice, socket once |
+| emailservice | loss | 90th percentile latency three times |
+| productcatalogservice | cpu | 90th percentile latency three times |
+| recommendationservice | delay | 90th percentile latency three times |
+
+For example, latency was the strongest signal in all three product catalogue
+CPU incidents. Correctly locating a service does not identify its fault type.
+The metric rule assigned positive scores to multiple services in 16 of 18
+recordings. The graph contributed to at least one service in 15 recordings
+without changing which service ranked first.
+
+These six scenarios provide limited evidence about generalization. The next
+step is to freeze the RE2 test protocol with the selection recorded above
+before acquiring the 18 reserved test recordings.
