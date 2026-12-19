@@ -5,6 +5,10 @@ recorded incident, see when the detector raised an alert and inspect the
 measurements behind each service rank. When the evidence is insufficient,
 RootIQ leaves the alert unranked.
 
+[Read the project case study](docs/portfolio.md) ·
+[See the dashboard](docs/assets/checkout-replay.png) ·
+[Review performance measurements](docs/performance.md)
+
 ![Synthetic checkout CPU rises at 04:00. RootIQ alerts at 04:30 and ranks checkout first at 07:00.](docs/assets/replay.svg)
 
 ## Try a synthetic incident
@@ -50,7 +54,7 @@ reduced early notifications from 60 to 46 and total notifications from 176
 to 124 without losing or delaying a match. The API still uses the original policy.
 
 [Architecture](docs/architecture.md) · [Dashboard guide](docs/dashboard.md) ·
-[Release checks](docs/release.md) · [Project case study](docs/portfolio.md) ·
+[Release checks](docs/release.md) ·
 [Project checkpoint](docs/checkpoint.md)
 
 ## Run the dashboard

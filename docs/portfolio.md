@@ -1,80 +1,95 @@
-# RootIQ project case study
+# RootIQ · Which service should an engineer inspect first?
 
-## When should an alert name a service?
+Checkout CPU rises and payment requests slow down. Both services look
+unhealthy. Which one should an engineer investigate first, and what
+measurements support that choice?
 
-In a distributed checkout, payment latency can rise alongside checkout
-CPU. A large change tells an engineer where to start looking. It cannot
-by itself explain which component failed. RootIQ keeps the initial alert,
-the later service ranking and the measurements behind that ranking separate.
+RootIQ replays recorded telemetry, flags sustained changes and ranks
+services by how far their metrics moved relative to normal variation.
+In **60 RCAEval replays with the fault start time hidden**, the injected
+service ranked first in **25 of 30 Sock Shop** incidents and **19 of 30
+Online Boutique** incidents. A rank suggests where to look. Establishing
+cause still requires investigation.
 
-[Replay the synthetic example](release.md#one-minute-walkthrough) to see
-both outcomes. Sustained checkout CPU growth produces a ranking. A brief
-cart CPU spike also triggers an alert, but the longer analysis finds no
-qualifying shift.
+[Run the synthetic demo](release.md#build-the-offline-demo) ·
+[Inspect the architecture](architecture.md) ·
+[Review the benchmark](published_benchmark.md) ·
+[Check API performance](performance.md)
 
-## Three engineering decisions
+## One alert, two different decisions
 
-**Split by scenario.** RCAEval repeats injected faults. A random split
-could put near-identical scenarios on both sides of an evaluation. RootIQ
-kept repetitions together within each dataset of 125 RE1 and 90 RE2
-Online Boutique recordings. The respective tests cover five and six
-scenarios. Two RE2 test combinations also appeared in RE1 training.
+![Synthetic incident at 07:00. Checkout leads payment. The evidence panel shows a CPU median increase from 1.001 to 12.08.](assets/checkout-replay.png)
 
-**Measure early alerts alongside ranking.** On the
-[RE1 test](../README.md#final-test-evaluation), both statistical settings
-ranked the injected service first in 19 of 25 incidents and in the top
-three in all 25. The selected setting reduced pre-injection checks with
-alerts from 21 to 8. These checks cover a short interval and cannot
-estimate a production false-positive rate.
+In the [offline demo](release.md#one-minute-walkthrough), start at **07:00**.
+Select **E002** to inspect checkout CPU. The median rose from 1.001 to
+12.08, well beyond its 0.2401 threshold. Payment latency also increased,
+but its change was smaller relative to its own threshold. The next step
+is to compare request traces across those services.
 
-**Keep a simpler method when extra signals tie.** In the
-[eight-method comparison](re2_validation.md#validation-results),
-metrics alone tied the best graph variant on validation. The fixed
-metrics-only rule then ranked the injected service first in
-[18 of 18 RE2 test incidents](re2_test.md#held-out-results).
-Both test experiments used known injection times. Locating the service
-also leaves the fault type open. In one validation scenario, latency
-was the strongest signal for a CPU fault.
+Rewind to **06:59**. The alert remains visible and the ranking disappears.
+Six five-second intervals confirmed the change at **04:30**. Ranking
+needs three minutes of follow-up after the estimated start at **04:00**.
+A second, shorter CPU spike triggers an alert at **08:50**. At **11:20**,
+the three-minute median has barely moved, so RootIQ declines to rank a
+service. The demo uses synthetic measurements throughout.
 
-## What changed when the onset was hidden?
+## How the design was tested
 
-In [nine development replays](replay.md), the first qualifying alert
-arrived a median of 45 seconds after injection. The corresponding
-diagnosis arrived a median of 195 seconds after injection. Eight ranked
-the injected service first. The engine also raised 24 alerts before
-injection across six recordings. These examples informed development.
-In [30 new RE3 Online Boutique recordings](independent_replay.md), the frozen
-detector matched 27 incidents. The injected service ranked first in 19 of 30.
-The [published ranking comparison](published_benchmark.md) then tested
-30 new Sock Shop recordings. RootIQ ranked the injected service first in
-25 replays, compared with 20 for filtered N-Sigma. On Online Boutique
-with known onset, filtered N-Sigma led 27 to 22. Preprocessing and timing
-both affected the ranking comparison.
+| Decision | Evidence | Choice |
+| --- | --- | --- |
+| How to split repeated incidents | The same service and fault can recur in several recordings. | Keep repetitions together [within each dataset](scenario_split.md). Two RE2 test combinations also occur in RE1 training. |
+| Which detector to use | On 75 RE1 training incidents, robust statistics ranked the injected service first 53 times and Isolation Forest 37 times. All six forest settings missed the [validation requirement](scenario_split.md#validation-selection) for top-three hits. | Require a statistical shift to persist for six five-second intervals. |
+| Whether to require dependency data | Metrics alone and a graph variant both ranked the injected service first in [18 of 18 RE2 validation cases](re2_validation.md#validation-results). | Keep the metrics-only ranking rule. The dashboard map shows reference dependencies for investigation. |
 
-## Portfolio summary
+With the fault start supplied, the selected approaches placed the injected
+service in the top three in [25/25 RE1 test cases](../README.md#final-test-evaluation)
+and first in [18/18 RE2 test cases](re2_test.md#held-out-results).
+These experiments held out five and six scenarios respectively.
 
-**RootIQ | Python, pandas, NumPy, scikit-learn, FastAPI, React, TypeScript**
+## Does the ranking hold up when the start time is unknown?
 
-- Compared robust statistics and Isolation Forest on microservice telemetry,
-  grouping repeated fault scenarios to prevent overlap across training,
-  validation and test sets.
-- Evaluated known-onset service ranking on RCAEval Online Boutique, placing
-  the injected service in the top three for 25/25 RE1 test incidents and
-  first for 18/18 RE2 test incidents.
-- Benchmarked RootIQ against N-Sigma and BARO ranking adaptations on 60
-  RE3 incidents across two applications, with shared alert times and
-  a separate known-onset comparison.
-- Built an interactive replay dashboard and FastAPI endpoints that expose
-  alert timing, ranked services, metric-level evidence and abstentions.
+Each entry counts first-place hits out of 30 recordings. The automatic
+comparison gives every ranker the same RootIQ alerts. Misses remain in the
+denominator. The known-onset comparison supplies the injection time.
 
-## Short interview walkthrough
+| Application | Automatic RootIQ | Automatic filtered N-Sigma | Known onset RootIQ | Known onset filtered N-Sigma |
+| --- | ---: | ---: | ---: | ---: |
+| Sock Shop | **25** | 20 | **29** | 23 |
+| Online Boutique | **19** | 18 | 22 | **27** |
 
-> I wanted to know how soon an engineer could trust a service ranking
-> after an alert. At 04:30 in this demo, six short windows confirm a CPU
-> shift. The detector can alert, but it still needs more data to compare
-> three minutes before and after the estimated start. At 07:00 checkout
-> ranks first. Rewind one second and the ranking disappears. The second
-> spike is shorter, so the detector alerts and the ranker abstains.
-> That distinction matters when reading the benchmark. With the start time
-> supplied, RootIQ ranked the right service first in 29 of 30 Sock Shop cases.
-> When the detector estimated it from telemetry, the count fell to 25.
+The [full comparison](published_benchmark.md) also includes BARO ranking
+and unfiltered baselines. The one-case lead on Online Boutique is small,
+and the ordering reverses when onset is known. On Sock Shop, RootIQ won
+more carts cases while filtered N-Sigma won more orders cases. The
+experiment compares ranking rules under shared timing conditions.
+
+## Three misses exposed a cooldown problem
+
+On Online Boutique, 27 of 30 recordings had a qualifying alert within
+180 seconds. In each miss, a Redis disk I/O alert used measurements from
+both sides of the injection. It failed the matching rule but started a
+60-second global cooldown that blocked a fresh signal from the injected
+service. A useful next experiment is to test cooldowns per service on
+development data, then evaluate on fresh incidents.
+
+A separate [notification grouping experiment](independent_replay.md)
+reduced notifications from 176 to 124 while preserving all 27 matches
+and their timing. Every recording still had an early notification.
+Grouping runs after cooldown, so it could not recover the misses.
+The API retains the original policy.
+
+## Running the system
+
+- [Python, NumPy and pandas](../src/rootiq/replay.py) process timestamped
+  metrics. The [ranking rule](diagnosis.md) links each candidate to its
+  strongest eligible metric and can abstain.
+- [FastAPI](api.md) serves a [React and TypeScript dashboard](dashboard.md).
+  [GitHub Actions](../.github/workflows/ci.yml) builds the Docker image,
+  checks a non-root, read-only runtime and exercises the synthetic demo
+  and API dashboard in Chrome.
+- The [local benchmark](performance.md) timed 1,016 serial requests.
+  Across nine development recordings, automatic replay took **529 ms
+  median** and **1,328 ms p95** over 108 requests. Those timings measure
+  processing of available telemetry. On the separate Online Boutique
+  replay evaluation, matched incidents needed a median of **205 seconds
+  of recorded time** from injection to diagnosis.
