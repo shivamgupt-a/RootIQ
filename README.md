@@ -1,14 +1,45 @@
 # RootIQ
 
-Evidence-based root-cause investigation for recorded microservice incidents.
+RootIQ helps engineers decide which microservice to inspect first. Replay a
+recorded incident, see when the detector raised an alert and inspect the
+measurements behind each service rank. When the evidence is insufficient,
+RootIQ leaves the alert unranked.
 
-## Current milestone
+![Synthetic checkout CPU rises at 04:00. RootIQ alerts at 04:30 and ranks checkout first at 07:00.](docs/assets/replay.svg)
 
-The [React dashboard](docs/dashboard.md) lets you replay incidents, compare
-service rankings, inspect metric evidence and explore the reference service
-map. The [FastAPI backend](#local-rest-api) serves the dashboard and its data
-on the same port. Automatic replay works without the injection time.
-The earlier [known-onset diagnoses](#incident-diagnoses) remain available separately.
+## Try a synthetic incident
+
+**Offline** · Download **RootIQ-offline-demo** from a successful
+[CI run](https://github.com/shivamgupt-a/RootIQ/actions/workflows/ci.yml),
+extract the ZIP and open `RootIQ-demo.html`. At **07:00**, rewind one
+second to see what the detector knew before the ranking became available.
+At **11:20**, see why a brief CPU spike produced an alert without a ranking.
+You can also [build the demo locally](docs/release.md#build-the-offline-demo).
+
+**With the API** · Run from the repository root with Docker Compose v2.
+
+```powershell
+docker compose up --build --wait
+```
+
+Open the [dashboard](http://127.0.0.1:8000/) or
+[API docs](http://127.0.0.1:8000/docs). This mode runs a single synthetic
+shift through FastAPI without downloading RCAEval. Stop with `docker compose down`.
+
+## What the evaluation measured
+
+| Experiment | Result | Scope |
+| --- | --- | --- |
+| [RE1 service ranking](#final-test-evaluation) | 19/25 first, 25/25 top three | Known onset, five held-out scenarios |
+| [RE2 service ranking](docs/re2_test.md#held-out-results) | 18/18 first | Known onset, six held-out scenarios |
+| [Automatic replay](docs/replay.md) | Median alert delay 45 s, 8/9 matched diagnoses ranked the injected service first | Nine development recordings, 24 pre-injection alerts |
+
+Both held-out tests group repetitions by service and fault. Replay estimates
+onset from the measurements and uses previously inspected recordings.
+These experiments do not measure live detection accuracy or prove causation.
+
+[Architecture](docs/architecture.md) · [Dashboard guide](docs/dashboard.md) ·
+[Release checks](docs/release.md) · [Project case study](docs/portfolio.md)
 
 ## Run the dashboard
 
@@ -78,6 +109,9 @@ There were also **24 pre-injection alerts across six recordings**.
 These exploratory results use known labels only for the final comparison.
 The [replay guide](docs/replay.md) covers matching, alert volume,
 verification and the limitations of historical playback.
+
+<details>
+<summary>Research and reproduction guide from evaluation back to data preparation</summary>
 
 ## Experiment history
 
@@ -499,6 +533,8 @@ Regenerate it without any downloads:
 The locked environment includes plotting dependencies. For a minimal installation,
 install `.[eda]` as well. See [EDA methods and interpretation](docs/eda_workflow.md).
 
+</details>
+
 ## Windows setup
 
 Run from this directory. Python 3.12 is the initial development interpreter.
@@ -551,16 +587,12 @@ mounts only that one replay file and excludes the dataset from its build.
 The first incident is explicitly development-only. It must not become a held-out
 test incident after its labels and telemetry have been inspected.
 
-## Agreed direction
+## Future work
 
-1. V1: metrics, robust statistics, Isolation Forest, temporal ranking, evaluation.
-2. V2: RE2-OB logs/traces, reliable dependency graphs, missing-aware fusion,
-   referenced reports, historical replay, API and dashboard.
-3. Research extensions: learned ranking, transfer tests, GNNs, live telemetry.
-
-Plan around 120 hours over ten weeks, including learning and debugging. Keep
-advanced components conditional on measured benefit. Scores are not probabilities;
-dependency relationships and temporal precedence do not establish causation.
+Freeze the replay rule before testing it on unseen recordings. Measure
+alert volume per hour, time to detection, missed incidents and abstentions
+alongside service ranks. Live ingestion would also require a policy for
+late or out-of-order measurements.
 
 ## Learning task
 

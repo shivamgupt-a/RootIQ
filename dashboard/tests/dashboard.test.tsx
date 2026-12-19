@@ -38,6 +38,17 @@ afterEach(()=>{
   vi.restoreAllMocks()
 })
 
+it('replays the offline sample without contacting an API',()=>{
+  render(<App offline={replay}/>)
+  expect(screen.getByText('Offline demo')).toBeTruthy()
+  expect(screen.getByText(/Synthetic example/)).toBeTruthy()
+  expect(screen.queryByText('API docs')).toBeNull()
+  expect(screen.getByText('Inspect the CPU load.')).toBeTruthy()
+  move(419)
+  expect(screen.queryByText('Inspect the CPU load.')).toBeNull()
+  expect(fetch).not.toHaveBeenCalled()
+})
+
 it('uses FastAPI and never displays future diagnoses after rewinding',async()=>{
   render(<App/>)
   await screen.findByText('Inspect the CPU load.')

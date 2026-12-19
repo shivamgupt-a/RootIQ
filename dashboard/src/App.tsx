@@ -135,15 +135,16 @@ function Workspace({run, view, navigate, selector, synthetic}: {
   </>
 }
 
-export default function App() {
-  const [catalog, setCatalog] = useState<Recording[] | null>(null)
+export default function App({offline}: { offline?: Replay }) {
+  const [catalog, setCatalog] = useState<Recording[] | null>(offline ? [] : null)
   const [index, setIndex] = useState(0)
-  const [run, setRun] = useState<Replay>()
+  const [run, setRun] = useState<Replay | undefined>(offline)
   const [error, setError] = useState(false)
   const [retry, setRetry] = useState(0)
   const [view, setView] = useState<View>('Investigation')
 
   useEffect(() => {
+    if (offline) return
     const controller = new AbortController()
     const {signal} = controller
     async function load() {
@@ -158,7 +159,7 @@ export default function App() {
     }
     load().catch(() => { if (!signal.aborted) setError(true) })
     return () => controller.abort()
-  }, [index, retry])
+  }, [index, retry, offline])
 
   function navigate(page: View) {
     setView(page)
@@ -187,9 +188,11 @@ export default function App() {
         <button key={name} aria-current={name===view ? 'page' : undefined} onClick={() => navigate(name)}>
           <Icon size={17}/>{name}</button>)}</nav>
       <div className="meta">
+        {offline ? <span>Offline demo</span> : <>
         <span className={error ? 'offline' : run ? 'online' : 'loading'}>
           {error ? 'Unavailable' : run ? 'API connected' : 'Connecting'}</span>
         <a href="/docs" aria-label="API docs" target="_blank" rel="noreferrer"><BookOpen size={16}/>API docs<ArrowUpRight size={14}/></a>
+        </>}
       </div>
     </div></header>
     <main className="wrap">

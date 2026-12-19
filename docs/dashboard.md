@@ -70,3 +70,6 @@ If the API works but the root page returns 404, build the dashboard and
 restart FastAPI from the repository root. To refresh the archive, regenerate
 the [development replay](replay.md) and restart the server. The compiled
 bundle, installed Node packages and local replay data are ignored by Git.
+
+The [release guide](release.md) covers the combined dashboard and API
+container and a standalone HTML walkthrough using synthetic data.

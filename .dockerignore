@@ -1,0 +1,12 @@
+**
+!requirements-lock.txt
+!requirements-api.txt
+!configs/online_boutique_topology.json
+!src/rootiq/**/*.py
+!dashboard/package.json
+!dashboard/package-lock.json
+!dashboard/index.html
+!dashboard/tsconfig.json
+!dashboard/src/**/*.ts
+!dashboard/src/**/*.tsx
+!dashboard/src/**/*.css
