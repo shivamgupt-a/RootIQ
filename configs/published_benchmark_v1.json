@@ -1,0 +1,33 @@
+{
+  "aggregation": "Max per service, positive scores only. Ties get last occupied rank.",
+  "automatic": "Shared current detector. All completed diagnoses scored before matching.",
+  "catalogue_sha256": "ec0008c90d0c97076bc98370ac824c3c5a49be95d00bd6d6044ea8061861d271",
+  "cohorts": {
+    "RE3-OB": "previously inspected, all 30",
+    "RE3-SS": "new, all 30"
+  },
+  "denominator": "All recordings per cohort and mode. Misses and unranked roots earn zero.",
+  "evaluation": "Top 1 primary, Top 3/5, MRR, ties, abstentions and paired Top 1 changes",
+  "known": "Separate comparison at catalog onset only after automatic batch saved.",
+  "match_seconds": 180,
+  "methods": [
+    "RootIQ",
+    "N-Sigma",
+    "BARO",
+    "N-Sigma (filtered)",
+    "BARO (filtered)"
+  ],
+  "minimum_observations_each_side": 120,
+  "primary": "Same observed metrics and raw units. Supplied onset, no BARO detector.",
+  "reference": "https://github.com/phamquiluan/RCAEval/tree/1.0.0/RCAEval/e2e",
+  "revision": "8b6c06a7a15bcecdbf70b611a13b789c5925dc17",
+  "scoring": "N-Sigma StandardScaler, BARO RobustScaler. Max signed scaled observation.",
+  "sensitivity": "RCAEval constant-column filter in both windows and memory divided by 1e6",
+  "source_sha256": {
+    "configs/re3_replay_v1.json": "ecf9a8fd2e1439a02121d54c6987f9fa545fb906bb958d26e8f306ebd55c6661",
+    "scripts/run_published_benchmark.py": "9f4b27260bec8220f6b523dca0cc04c7aceedfd80996dd632feb6f067a103a3c",
+    "src/rootiq/evaluation/published.py": "889e2afd85c254a2d7bf6d48f6f452c9e36cf9c6feb26e8e91b23492ebba6462"
+  },
+  "version": 1,
+  "window_each_side_s": 180
+}

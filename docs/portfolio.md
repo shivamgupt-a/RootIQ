@@ -43,8 +43,13 @@ arrived a median of 45 seconds after injection. The corresponding
 diagnosis arrived a median of 195 seconds after injection. Eight ranked
 the injected service first. The engine also raised 24 alerts before
 injection across six recordings. These examples informed development.
-A fair next test would freeze the replay rule and measure missed incidents,
-early alerts per hour and diagnosis delay on unseen recordings.
+In [30 new RE3 Online Boutique recordings](independent_replay.md), the frozen
+detector matched 27 incidents. The injected service ranked first in 19 of 30.
+The [published ranking comparison](published_benchmark.md) then tested
+30 new Sock Shop recordings. RootIQ ranked the injected service first in
+25 replays, compared with 20 for filtered N-Sigma. On Online Boutique
+with known onset, filtered N-Sigma led 27 to 22. Preprocessing and timing
+both affected the ranking comparison.
 
 ## Portfolio summary
 
@@ -56,6 +61,9 @@ early alerts per hour and diagnosis delay on unseen recordings.
 - Evaluated known-onset service ranking on RCAEval Online Boutique, placing
   the injected service in the top three for 25/25 RE1 test incidents and
   first for 18/18 RE2 test incidents.
+- Benchmarked RootIQ against N-Sigma and BARO ranking adaptations on 60
+  RE3 incidents across two applications, with shared alert times and
+  a separate known-onset comparison.
 - Built an interactive replay dashboard and FastAPI endpoints that expose
   alert timing, ranked services, metric-level evidence and abstentions.
 
@@ -67,6 +75,6 @@ early alerts per hour and diagnosis delay on unseen recordings.
 > three minutes before and after the estimated start. At 07:00 checkout
 > ranks first. Rewind one second and the ranking disappears. The second
 > spike is shorter, so the detector alerts and the ranker abstains.
-> That distinction matters when reading the benchmark. The held-out tests
-> measured ranking with a known start time. Automatic detection still
-> needs an independent test.
+> That distinction matters when reading the benchmark. With the start time
+> supplied, RootIQ ranked the right service first in 29 of 30 Sock Shop cases.
+> When the detector estimated it from telemetry, the count fell to 25.

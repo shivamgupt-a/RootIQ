@@ -1,9 +1,12 @@
+param([switch]$Benchmark)
+
 # Fetch only metric files from the verified revision. Existing recordings stay untouched.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $project = (Resolve-Path -LiteralPath (Split-Path -Parent $PSScriptRoot)).Path
 $python = Join-Path $project '.venv\Scripts\python.exe'
-$plan = & $python -B (Join-Path $PSScriptRoot 'run_independent_replay.py') --download-plan
+$runner = if ($Benchmark) { 'run_published_benchmark.py' } else { 'run_independent_replay.py' }
+$plan = & $python -B (Join-Path $PSScriptRoot $runner) --download-plan
 if ($LASTEXITCODE -ne 0) { throw 'Verify the frozen replay plan before downloading.' }
 $roster = $plan | ConvertFrom-Json
 $base = "https://huggingface.co/datasets/phamquiluan/RCAEval/resolve/$($roster.dataset_revision)"
@@ -33,4 +36,4 @@ foreach ($name in $roster.source_cases) {
         if (Test-Path -LiteralPath $part) { Remove-Item -LiteralPath $part }
     }
 }
-Write-Output "Downloaded $count new RE3-OB metric files."
+Write-Output "Downloaded $count new RE3 metric files."

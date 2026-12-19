@@ -34,6 +34,7 @@ shift through FastAPI without downloading RCAEval. Stop with `docker compose dow
 | [RE2 service ranking](docs/re2_test.md#held-out-results) | 18/18 first | Known onset, six held-out scenarios |
 | [Development replay](docs/replay.md) | Median alert delay 45 s, 8/9 ranked first | Nine previously inspected recordings |
 | [Independent replay](docs/independent_replay.md) | 27/30 matched, 19/30 ranked first, median matched alert delay 55 s | Unknown onset, ten RE3-OB code-level fault scenarios |
+| [Published ranking comparison](docs/published_benchmark.md) | RootIQ ranked the injected service first in 25/30 Sock Shop and 19/30 Online Boutique replays | Shared automatic alerts, N-Sigma and BARO ranking baselines |
 
 Both known-onset tests hold out service and fault combinations **within each dataset**.
 Two of the six RE2 test combinations also appear in RE1 training.
@@ -603,7 +604,8 @@ test incident after its labels and telemetry have been inspected.
 
 ## Future work
 
-Compare against a published baseline under the same timing and coverage rules.
+Investigate why filtered N-Sigma led on Online Boutique with known onset and
+why RootIQ did better on Sock Shop carts than orders in automatic replay.
 Study the global cooldown on development data, including multiple failures close
 together. Live ingestion would also require a policy for late or out-of-order
 measurements.
