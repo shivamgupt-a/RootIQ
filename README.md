@@ -32,18 +32,21 @@ shift through FastAPI without downloading RCAEval. Stop with `docker compose dow
 | --- | --- | --- |
 | [RE1 service ranking](#final-test-evaluation) | 19/25 first, 25/25 top three | Known onset, five held-out scenarios |
 | [RE2 service ranking](docs/re2_test.md#held-out-results) | 18/18 first | Known onset, six held-out scenarios |
-| [Automatic replay](docs/replay.md) | Median alert delay 45 s, 8/9 matched diagnoses ranked the injected service first | Nine development recordings, 24 early alerts in 1.99 eligible hours |
+| [Development replay](docs/replay.md) | Median alert delay 45 s, 8/9 ranked first | Nine previously inspected recordings |
+| [Independent replay](docs/independent_replay.md) | 27/30 matched, 19/30 ranked first, median matched alert delay 55 s | Unknown onset, ten RE3-OB code-level fault scenarios |
 
-Both tests hold out service and fault combinations **within each dataset**.
+Both known-onset tests hold out service and fault combinations **within each dataset**.
 Two of the six RE2 test combinations also appear in RE1 training.
-Replay estimates onset from measurements on previously inspected recordings.
+Automatic replay estimates onset from measurements with the injection schedule hidden.
 These experiments do not measure live detection accuracy or prove causation.
 
 The [alert reliability study](docs/alert_study.md) compared 12 policies
 on the same nine development recordings. Grouping repeat notifications for
 ten minutes reduced early notifications from 24 to 18 and total notifications
 from 59 to 47. Every first-match delay and injected-service rank stayed
-the same. The API still uses the original detector pending independent testing.
+the same. On [30 new RE3 recordings](docs/independent_replay.md), grouping
+reduced early notifications from 60 to 46 and total notifications from 176
+to 124 without losing or delaying a match. The API still uses the original policy.
 
 [Architecture](docs/architecture.md) · [Dashboard guide](docs/dashboard.md) ·
 [Release checks](docs/release.md) · [Project case study](docs/portfolio.md) ·
@@ -600,10 +603,10 @@ test incident after its labels and telemetry have been inspected.
 
 ## Future work
 
-Freeze the replay rule before testing it on unseen recordings. Measure
-alert volume per hour, time to detection, missed incidents and abstentions
-alongside service ranks. Live ingestion would also require a policy for
-late or out-of-order measurements.
+Compare against a published baseline under the same timing and coverage rules.
+Study the global cooldown on development data, including multiple failures close
+together. Live ingestion would also require a policy for late or out-of-order
+measurements.
 
 ## Learning task
 

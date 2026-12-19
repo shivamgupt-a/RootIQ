@@ -1,0 +1,53 @@
+{
+  "cohort": "All 30 RE3-OB cases, 10 service/fault scenarios, 3 repetitions each",
+  "dataset_revision": "8b6c06a7a15bcecdbf70b611a13b789c5925dc17",
+  "decision": "Fewer early alerts, no lost or delayed match and no lost Top 1 on any case",
+  "detector": {
+    "bin_s": 5,
+    "cooldown_s": 60,
+    "diagnosis_window_s": 180,
+    "minimum_coverage": 0.8,
+    "minimum_reference_bins": 24,
+    "reference_s": 240,
+    "relative_floor": 0.05,
+    "support_s": 30,
+    "threshold": 12
+  },
+  "exclusions": "Disallow all 215 prior RE1/RE2-OB sources, IDs and metric file hashes",
+  "group_seconds": {
+    "Current": 0,
+    "Group 10m": 600
+  },
+  "grouping": "After cooldown, keep if any metric/direction was not sent within 600 s.",
+  "index_sha256": "ec0008c90d0c97076bc98370ac824c3c5a49be95d00bd6d6044ea8061861d271",
+  "input": "Only numeric 1 Hz metrics recognized by metric_services. Log excluded columns.",
+  "match": "First sent alert fully supported since injection within the inclusive deadline",
+  "match_seconds": 180,
+  "missing": "No imputation. Abort on missing cases or entirely unsupported schema.",
+  "ranking": "Frozen metrics rule, last occupied rank for ties. Top 1 over all 30.",
+  "rate": "Pre-injection notifications per pooled eligible hour including cooldown",
+  "schema_version": 1,
+  "source_sha256": {
+    "requirements-lock.txt": "66eebf7f0d654f72225e59d1ec0cf3c17551b94f1c6c020cb61b57ecff4bd43b",
+    "scripts/prepare_re2_validation_set.py": "ef85c944a13fa198032530e24f53b535b2b1d8957cd1b2c16fc2950e112080b1",
+    "scripts/prepare_training_set.py": "89eca12713d2a6f9e7aa23cf6c55f67f7de7f2d1d199d4793e691ea2122b0d58",
+    "scripts/run_alert_study.py": "05ecd9c67da2a586d8d6b652a0c2c8dd172e65a997454380d43cf926989a4ebc",
+    "scripts/run_independent_replay.py": "05ee56543fe155e4a0c2f193c99d263c259c7302d641dfbb3ce94939d0585b23",
+    "scripts/run_replay.py": "77c8a890ab1832ad95030c97b91209a79450dbbf7eb48aec027a75002a62f021",
+    "src/rootiq/data/metrics.py": "adbe283f52887c2a12b531ec27d98a5695068cfd3a365d538b85cc5a68195ba4",
+    "src/rootiq/data/schema.py": "5f2695465727748021b1516c7db632f2ed5ba465ee67fa031db1d83a07ff90f9",
+    "src/rootiq/data/validation.py": "11bb3812a4252e4c8a64701c9904e0a9cc3e85a043c853503bc1fcf1d26db9db",
+    "src/rootiq/detection/statistical.py": "e0b92de627d88f48d34d728373e2954392fc68f4d21af645fc24ea58d9be5603",
+    "src/rootiq/diagnosis.py": "fab956cf7d7c16f528de33991a8e4d8b65cf55c9fd54d8f3138a734f8ec3bfc5",
+    "src/rootiq/evaluation/alert_study.py": "20462257170775e7db4aaf0723e5dedd4180506097cb4c2e9b91ae61987c0501",
+    "src/rootiq/evaluation/re2.py": "98b80bb2afa8b807387c98d5fba5852388c94da5b715b84fadca8ef2903f3493",
+    "src/rootiq/evaluation/re2_test.py": "b505adc1bd1769912fd01c70b6e15595bb45236b590a23aa8a91db5a6ed90deb",
+    "src/rootiq/evaluation/re2_training.py": "371ad1a6f77d47d4d81679f648fc438ff8b3fc703026bdd1183e4cc08f6910fe",
+    "src/rootiq/evaluation/re2_validation.py": "13fff1453ccce43d4bab21964b2bd281bfd0306de5621345e3b9b91185ddb94e",
+    "src/rootiq/evaluation/splits.py": "58b2bccc7bfa5e08fd7fc40beff19607509715611e4a03d34aa07a4854d33da9",
+    "src/rootiq/preprocessing/statistics.py": "4ec18a21fee9b61371ca31c1c05645070800a875953b0ff2d0de4bc75a14b7b3",
+    "src/rootiq/ranking/fusion.py": "c76ef99651580ec64f9513dd21693cb3ad38abe217e9c1262d1156f7b742bbc7",
+    "src/rootiq/ranking/temporal.py": "4bb98fc3caf9f9c5ee4068792ea561d65df98bf52cc8cbfe58119cd74d189292",
+    "src/rootiq/replay.py": "38ec6eb1ba0f06f4a299aa17fafdad1ac08ccd4eb95d068e593c56762028028b"
+  }
+}

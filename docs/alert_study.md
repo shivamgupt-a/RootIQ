@@ -1,5 +1,8 @@
 # Phase 22 · Automatic detection reliability
 
+The [independent RE3 replay](independent_replay.md) has since tested the
+grouping candidate on 30 new recordings using a frozen comparison rule.
+
 **Recommendation** · Compare the current detector with ten-minute notification
 grouping on fresh recordings. Keep the deployed rule unchanged for now.
 Grouping reduced early notifications by 25% and total notifications by 20.3%
