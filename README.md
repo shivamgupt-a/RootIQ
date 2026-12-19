@@ -100,6 +100,23 @@ command to include the nine development recordings in the same API.
 The [API guide](docs/api.md) includes PowerShell examples, playback clock
 rules, error responses and the optional read-only container setup.
 
+## Performance and resource use
+
+Across nine development recordings on an Intel Core Ultra 5 125H, the
+known-onset endpoint took **113 ms median** and **143 ms p95**. Automatic
+replay took **529 ms median** and **1,328 ms p95**. Each endpoint handled
+108 timed requests from one local client. These times measure computation
+and HTTP transfer after the telemetry is available.
+
+Run the synthetic [API benchmark](docs/performance.md) after
+[Windows setup](#windows-setup). It starts its own servers and reports
+latency, throughput, CPU time and peak memory.
+
+```powershell
+.\.venv\Scripts\python.exe -B scripts/run_performance.py
+Start-Process ".\reports\generated\performance\index.html"
+```
+
 ## Historical incident replay
 
 After preparing the RE1 and RE2 development recordings and both scenario
