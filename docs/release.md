@@ -91,6 +91,32 @@ Check for nine recordings in a second terminal and follow the
 [recording 01 walkthrough](dashboard.md). Stop with **Ctrl+C**. Keep the
 archive, generated reports, labels and raw telemetry out of public artifacts.
 
+## Browser checks
+
+Install Google Chrome and the dashboard dependencies. The
+[release test](../dashboard/tests/release.mjs) uses the installed Chrome
+in a temporary profile. Run the offline command after building the demo.
+Run the API command with the default Compose service running.
+
+```powershell
+node dashboard/tests/release.mjs offline
+node dashboard/tests/release.mjs api
+```
+
+Without Docker, run the built dashboard from the repository root with
+`.\.venv\Scripts\python.exe -B -m uvicorn rootiq.api:analysis_app --factory --host 127.0.0.1 --port 8000`
+in a separate terminal. Stop it with **Ctrl+C**. This verifies the local
+application only. The API check requires an empty recording catalog so
+screenshots use synthetic data.
+
+Both modes check the diagnosis at 07:00, rewind to 06:59, confirm the
+ranking disappears, expand the chart, and follow the evidence link and
+service map. The offline test disables networking and also verifies
+abstention at 11:20. The tests check for page and panel overflow at
+1440, 900 and 390 pixels. Review the PNGs under `artifacts/screenshots/`
+for clipped labels, unreadable charts and overlapping controls. These
+checks do not compare pixels with a reference image.
+
 ## GitHub Actions
 
 [RootIQ CI](../.github/workflows/ci.yml) runs on pull requests, pushes to
@@ -98,8 +124,14 @@ archive, generated reports, labels and raw telemetry out of public artifacts.
 checks Python, tests both players, builds the UI and verifies the offline
 demo. Its **RootIQ-offline-demo** artifact expires after 14 days.
 The container job builds the image, waits for health, checks the non-root
-user and absence of a dataset, and runs the HTTP check.
+user and group, read-only filesystem, loopback binding and absence of
+private directories, then runs the HTTP and browser checks.
 
-Check both jobs before sharing a release. CI uses synthetic fixtures.
+Open the [workflow runs](https://github.com/shivamgupt-a/RootIQ/actions/workflows/ci.yml)
+and match the commit to `git rev-parse HEAD`. Confirm **test** and
+**container** both succeeded. Review **RootIQ-offline-screenshots** and
+**RootIQ-api-screenshots** from that run. These artifacts expire after
+14 days and may contain partial captures if a browser check failed.
+CI uses synthetic fixtures.
 Reproducing the frozen evaluations separately requires the
 [local experiment records](../README.md#verify-both-final-evaluations-offline).

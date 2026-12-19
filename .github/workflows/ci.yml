@@ -52,6 +52,14 @@ jobs:
         run: |
           python scripts/build_demo.py
           node dashboard/tests/portable.mjs
+      - name: Check offline playback in Chrome without network access
+        run: node dashboard/tests/release.mjs offline
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: RootIQ-offline-screenshots
+          path: artifacts/screenshots/offline/*.png
+          retention-days: 14
       - uses: actions/upload-artifact@v6
         with:
           name: RootIQ-offline-demo
@@ -72,8 +80,31 @@ jobs:
           docker compose up --build --detach --wait --wait-timeout 90
       - name: Verify runtime and smoke test HTTP
         run: |
-          docker compose exec -T rootiq python -c "import os; assert os.getuid() == 10001; assert not os.path.exists('/app/data')"
+          docker compose exec -T rootiq python - <<'PY'
+          import os
+          from pathlib import Path
+
+          assert os.getuid() == os.getgid() == 10001
+          assert os.statvfs('/app').f_flag & os.ST_RDONLY
+          assert not any(Path('/app', name).exists() for name in ('data', 'reports', '.env', '.git'))
+          PY
+          test "$(docker compose port rootiq 8000)" = "127.0.0.1:8000"
           python3 scripts/check_release.py
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - name: Check the container dashboard in Chrome
+        run: |
+          npm --prefix dashboard ci --ignore-scripts
+          node dashboard/tests/release.mjs api
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: RootIQ-api-screenshots
+          path: artifacts/screenshots/api/*.png
+          retention-days: 14
       - name: Show startup logs on failure
         if: failure()
         run: docker compose logs

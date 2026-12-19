@@ -202,6 +202,29 @@ main>.empty {margin-top:32px}
 .node strong {max-width:100%}
 .node small {font-size:11px}
 footer {text-align:center;font-size:12px;padding:27px 0 32px}
+.ranking,.topology {container-type:inline-size}
+@container (max-width:580px){
+  .network {display:flex;flex-direction:column;min-width:0;padding:16px;gap:6px}
+  .network>strong:nth-child(2) {order:2}
+  .network>strong:nth-child(3) {order:4}
+  .network>div:first-of-type {order:1}
+  .network>div:nth-of-type(2) {order:3}
+  .network>div:last-of-type {order:5}
+  .network .links {display:none}
+  .network>div {gap:6px;margin-bottom:8px}
+  .network .node {margin:0;flex-direction:row;padding:12px;justify-content:flex-start}
+  .network .node small {margin-left:auto;white-space:nowrap}
+  .network .node strong {min-width:0;text-align:left}
+}
+@container (max-width:490px){
+  th,td {padding:12px 5px;font-size:12px}
+  th:first-child,td:first-child {width:44px}
+  th:last-child,td:last-child {padding-right:10px}
+  .service {white-space:normal;overflow-wrap:anywhere}
+  td .score {min-width:0;justify-content:center}
+  .service svg,td .meter {display:none}
+  .ranking .panel-heading {flex-wrap:wrap}
+}
 @media(max-width:1010px){
   .wrap {width:95%}
   .columns {grid-template-columns:minmax(0,1.55fr) minmax(316px,1fr);gap:14px}

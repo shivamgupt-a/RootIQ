@@ -44,7 +44,7 @@ export default function ServiceMap({result, alert, history}: {
           </select><ChevronDown size={14}/>
         </div>
       </div>
-      <p>Arrows follow configured calls in the <a href={topology.source_url} target="_blank"
+      <p>Callers and dependencies follow configured calls in the <a href={topology.source_url} target="_blank"
         rel="noreferrer">reference deployment <ExternalLink size={12}/></a>.
         These links do not confirm observed traffic. Scores use exact service names
         {result && alert ? ' from '+alert.alert_id : ' when a diagnosis is available'}.</p>
