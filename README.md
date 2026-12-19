@@ -39,6 +39,12 @@ Two of the six RE2 test combinations also appear in RE1 training.
 Replay estimates onset from measurements on previously inspected recordings.
 These experiments do not measure live detection accuracy or prove causation.
 
+The [alert reliability study](docs/alert_study.md) compared 12 policies
+on the same nine development recordings. Grouping repeat notifications for
+ten minutes reduced early notifications from 24 to 18 and total notifications
+from 59 to 47. Every first-match delay and injected-service rank stayed
+the same. The API still uses the original detector pending independent testing.
+
 [Architecture](docs/architecture.md) · [Dashboard guide](docs/dashboard.md) ·
 [Release checks](docs/release.md) · [Project case study](docs/portfolio.md) ·
 [Project checkpoint](docs/checkpoint.md)

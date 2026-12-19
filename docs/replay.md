@@ -128,6 +128,10 @@ exposure. Pool the seconds before dividing because the recordings differ
 in length. The rate is unavailable when there are no eligible checks.
 The calculation runs after scoring and leaves the saved files unchanged.
 
+The [alert reliability study](alert_study.md) replays this cohort under 12
+policies and compares the effects of stricter thresholds, longer confirmation
+and grouping repeated notifications. Its output is separate from this archive.
+
 These nine previously inspected examples helped develop the rule. They
 provide no held-out estimate of detection accuracy. Playback uses recorded
 event time and assumes ordered measurements. It does not test ingestion

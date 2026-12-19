@@ -57,16 +57,17 @@ def _thresholds(reference):
     return center, DETECTOR.threshold * np.maximum.reduce([scale, FLOOR * abs(center), tol])
 
 
-def _checks(medians):
+def _checks(medians, support=SUPPORT):
     """Yield one check per observed closed bin. Missing bins break consecutive runs."""
     ends = medians.index.to_numpy()
-    candidates = ends[ends >= FIRST_CHECK]
+    first = REFERENCE + support
+    candidates = ends[ends >= first]
     # Unobserved positions map to -1, the appended all-missing row. A long outage
     # never allocates a dense matrix covering every second of the gap.
     values = np.vstack(
         [medians.to_numpy(dtype=float, na_value=np.nan), np.full(len(medians.columns), np.nan)]
     )
-    offsets = np.arange(FIRST_CHECK - BIN, -1, -BIN)
+    offsets = np.arange(first - BIN, -1, -BIN)
     for start in range(0, len(candidates), 64):
         batch = candidates[start : start + 64]
         positions = medians.index.get_indexer((batch[:, None] - offsets).ravel())
@@ -95,14 +96,11 @@ def _checks(medians):
             yield int(end), int(valid[i].sum()), signals
 
 
-def _detect(metrics, elapsed, clock):
-    # A sample at the right boundary closes the preceding bin and belongs to the next.
-    groups = metrics.groupby((elapsed // BIN + 1) * BIN)
-    medians = groups.median().where(groups.count() >= ceil(BIN * DETECTOR.min_bin_coverage))
-    medians = medians.loc[medians.index <= clock]
+def _detect(rows, support=SUPPORT):
+    """Apply transition and cooldown rules after checking each metric's threshold."""
     checks, alerts = [], []
     previous, last = {}, -BIN
-    for end, eligible, signals in _checks(medians):
+    for end, eligible, signals in rows:
         if end != last + BIN:
             previous = {}
         fresh = {
@@ -120,21 +118,16 @@ def _detect(metrics, elapsed, clock):
                 "kind": "alert",
                 "alert_id": f"A{len(alerts) + 1:03}",
                 "second": end,
-                "estimated_onset_s": end - SUPPORT,
-                "diagnosis_due_s": end - SUPPORT + WINDOW,
+                "estimated_onset_s": end - support,
+                "diagnosis_due_s": end - support + WINDOW,
                 "signals": fresh,
             }
         )
     return checks, alerts
 
 
-def replay(incident_id, metrics, *, cutoff=None):
-    """Replay a 1 Hz recording with gaps up to an optional inclusive, timezone-aware cutoff.
-
-    An alert never carries its later diagnosis. Replaying a shorter prefix produces
-    exactly the checks and events available by that cutoff. Without a cutoff,
-    the last observation sets the clock.
-    """
+def _prepare(incident_id, metrics, cutoff=None):
+    """Validate one prefix and compute its closed bins once for all comparisons."""
     if not isinstance(incident_id, str) or not re.fullmatch(r"inc_[0-9a-f]{32}", incident_id):
         raise ValueError("Expected an opaque incident ID.")
     if not isinstance(metrics, pd.DataFrame) or not isinstance(metrics.index, pd.DatetimeIndex):
@@ -156,7 +149,15 @@ def replay(incident_id, metrics, *, cutoff=None):
         raise ValueError("Expected one-second telemetry with optional gaps.")
     elapsed = times // SECOND
     clock = int(elapsed[-1] if cutoff is None else (cutoff - start) // SECOND)
-    checks, alerts = _detect(metrics, elapsed, clock)
+    # A sample at the right boundary closes the preceding bin and belongs to the next.
+    groups = metrics.groupby((elapsed // BIN + 1) * BIN)
+    medians = groups.median().where(groups.count() >= ceil(BIN * DETECTOR.min_bin_coverage))
+    return metrics, elapsed, clock, medians.loc[medians.index <= clock]
+
+
+def _timeline(incident_id, metrics, elapsed, clock, checks, alerts, *, cache=None):
+    """An optional diagnosis cache belongs to just one recording and clock."""
+    start = metrics.index[0]
     events = list(alerts)
     for alert in alerts:
         # The original scorer requires a timestamp at or beyond the exclusive end.
@@ -167,11 +168,15 @@ def replay(incident_id, metrics, *, cutoff=None):
         onset = start + alert["estimated_onset_s"] * SECOND
         # Retain the last tick at or before the left boundary for the coverage check.
         left = int(elapsed.searchsorted(alert["estimated_onset_s"] - WINDOW, side="right")) - 1
-        result = diagnose(incident_id, metrics.iloc[left : stop + 1], onset)
-        result["limitations"] = (
-            "Windows use an estimated onset. A leading service is a hypothesis. "
-            "Scores measure relative changes and do not establish causation."
-        )
+        result = cache.get(onset) if cache is not None else None
+        if result is None:
+            result = diagnose(incident_id, metrics.iloc[left : stop + 1], onset)
+            result["limitations"] = (
+                "Windows use an estimated onset. A leading service is a hypothesis. "
+                "Scores measure relative changes and do not establish causation."
+            )
+            if cache is not None:
+                cache[onset] = result
         events.append(
             {
                 "kind": "diagnosis",
@@ -187,3 +192,15 @@ def replay(incident_id, metrics, *, cutoff=None):
         "checks": checks,
         "events": sorted(events, key=lambda event: event["second"]),
     }
+
+
+def replay(incident_id, metrics, *, cutoff=None):
+    """Replay a 1 Hz recording with gaps up to an optional inclusive, timezone-aware cutoff.
+
+    An alert never carries its later diagnosis. Replaying a shorter prefix produces
+    exactly the checks and events available by that cutoff. Without a cutoff,
+    the last observation sets the clock.
+    """
+    metrics, elapsed, clock, medians = _prepare(incident_id, metrics, cutoff)
+    checks, alerts = _detect(_checks(medians))
+    return _timeline(incident_id, metrics, elapsed, clock, checks, alerts)
