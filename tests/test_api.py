@@ -179,3 +179,59 @@ def test_reject_invalid_archive_at_startup(archive, tmp_path, corruption):
     with pytest.raises(ValueError) as exc:
         create_app(path)
     assert "secret" not in str(exc.value)
+
+
+@pytest.mark.parametrize(
+    "corrupt",
+    [
+        lambda a, r, t, d: a["protocol"].update(bin_s=20),
+        lambda a, r, t, d: r["checks"][0].update(confirmed=-1),
+        lambda a, r, t, d: r["checks"][0].update(confirmed=0),
+        lambda a, r, t, d: t.update(signals={}),
+        lambda a, r, t, d: t["signals"]["cart_cpu"]["bin_medians"].pop(),
+        lambda a, r, t, d: t["signals"]["cart_cpu"].update(direction="down"),
+        lambda a, r, t, d: r["events"].pop(),
+        lambda a, r, t, d: d.update(leaders=["wrong"]),
+        lambda a, r, t, d: d["services"][0].update(rank=2),
+        lambda a, r, t, d: d["services"][0].update(evidence_id="E404"),
+        lambda a, r, t, d: d["evidence"][0].update(metric_score=0),
+    ],
+    ids=[
+        "protocol",
+        "counts",
+        "unsupported",
+        "empty",
+        "bins",
+        "direction",
+        "lost-diagnosis",
+        "leader",
+        "rank",
+        "evidence",
+        "score",
+    ],
+)
+def test_archive_rejects_inconsistent_evidence(archive, tmp_path, corrupt):
+    run = archive["runs"][0]
+    alert, report = run["events"]
+    corrupt(archive, run, alert, report["result"])
+    path = tmp_path / "replay.json"
+    path.write_text(json.dumps(archive), encoding="utf-8")
+    with pytest.raises(ValueError, match="Cannot load"):
+        create_app(path)
+
+
+def test_archive_permits_pending_alerts_and_tied_leaders(archive):
+    from rootiq.api.schemas import Archive
+
+    run = archive["runs"][0]
+    run["duration_s"] = 419
+    run["checks"].pop()
+    run["events"].pop()
+    Archive.model_validate(archive)
+    data = Telemetry(
+        incident_id=ID, metrics={"a_cpu": [1] * 240 + [5] * 181, "b_cpu": [1] * 240 + [5] * 181}
+    )
+    run.update(replay(ID, data.frame()))
+    result = Archive.model_validate(archive).runs[0].events[-1].result
+    assert result.leaders == ["a", "b"]
+    assert [s.rank for s in result.services] == [2, 2]

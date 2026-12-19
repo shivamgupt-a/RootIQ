@@ -112,6 +112,23 @@ it('uses both events when a confirmation coincides with a different diagnosis', 
   expect(screen.getByText('Incomplete recording')).toBeTruthy()
 })
 
+it('shows the diagnosis reached by stepping past an overlapping alert',()=>{
+  const later = {...alert,alert_id:'A002',second:360,estimated_onset_s:330,diagnosis_due_s:510}
+  render(<App offline={{...replay,events:[alert,later,diagnosis]}}/>)
+  const choice=()=> (screen.getByLabelText('Selected alert') as HTMLSelectElement).value
+  fireEvent.click(button('Previous event time'))
+  expect(choice()).toBe('A002')
+  expect(screen.getByText('Collecting evidence')).toBeTruthy()
+  fireEvent.click(button('Next event time'))
+  expect(choice()).toBe('A001')
+  expect(screen.getByText('Inspect the CPU load.')).toBeTruthy()
+  move(421)
+  expect(choice()).toBe('A001')
+  move(419)
+  expect(choice()).toBe('A002')
+  expect(screen.queryByText('Inspect the CPU load.')).toBeNull()
+})
+
 it('retries failed requests and labels the fresh-checkout sample', async()=>{
   const mock = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValueOnce(reply([]))
     .mockResolvedValueOnce(reply(replay))

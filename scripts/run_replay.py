@@ -9,12 +9,11 @@ from prepare_re2_development_set import REGISTRY_PATH, development_cases, develo
 from prepare_training_set import digest, read_json
 
 from rootiq.data import load_metrics
-from rootiq.diagnosis import WINDOW
 from rootiq.diagnosis_report import STYLE
 from rootiq.evaluation.development import verify_development_inputs
 from rootiq.evaluation.re2_splits import SPLIT_PATH
 from rootiq.evaluation.splits import canonical_json
-from rootiq.replay import BIN, COOLDOWN, DETECTOR, FLOOR, REFERENCE, SUPPORT, replay
+from rootiq.replay import BIN, replay, replay_protocol
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = Path("reports/generated/replay")
@@ -64,10 +63,24 @@ def score_blind(root, records):
     return runs, starts
 
 
+def injection_offset(start, injection):
+    return int((pd.Timestamp(injection, unit="s", tz="UTC") - start).total_seconds())
+
+
+def early_exposure(runs, starts, labels):
+    """Count one bin per eligible pre-injection check, regardless of metric count."""
+    seconds = 0
+    for run in runs:
+        key = run["incident_id"]
+        offset = injection_offset(starts[key], labels[key][1])
+        seconds += BIN * sum(c["second"] <= offset and c["eligible"] > 0 for c in run["checks"])
+    return seconds
+
+
 def evaluate(run, start, label):
     """Join labels only after blind replay. Never pick the best of several later diagnoses."""
     dataset, injection, root_service = label
-    offset = int((pd.Timestamp(injection, unit="s", tz="UTC") - start).total_seconds())
+    offset = injection_offset(start, injection)
     alerts = [e for e in run["events"] if e["kind"] == "alert"]
     reports = {e["alert_id"]: e for e in run["events"] if e["kind"] == "diagnosis"}
     match = next(
@@ -108,18 +121,12 @@ def render(batch):
 def run(root, *, verify_only=False):
     records, labels = inputs(root)
     runs, starts = score_blind(root, records)
-    protocol = {
-        "reference_s": REFERENCE,
-        "bin_s": BIN,
-        "support_s": SUPPORT,
-        "cooldown_s": COOLDOWN,
-        "diagnosis_window_s": WINDOW,
-        "threshold": DETECTOR.threshold,
-        "minimum_reference_bins": DETECTOR.min_reference_bins,
-        "minimum_coverage": DETECTOR.min_bin_coverage,
-        "relative_floor": FLOOR,
+    batch = {
+        "schema_version": 1,
+        "scope": "development",
+        "protocol": replay_protocol(),
+        "runs": runs,
     }
-    batch = {"schema_version": 1, "scope": "development", "protocol": protocol, "runs": runs}
     blind = canonical_json(batch).encode()
     rows = [evaluate(r, starts[r["incident_id"]], labels[r["incident_id"]]) for r in runs]
     summary = {
@@ -146,7 +153,8 @@ def run(root, *, verify_only=False):
                 raise ValueError(f"{name} differs from the replay.")
         else:
             (output / name).write_bytes(content)
-    return summary
+    # Keep the saved v1 records byte-compatible. Only the console needs this denominator.
+    return {**summary, "eligible_early_s": early_exposure(runs, starts, labels)}
 
 
 def main():
@@ -159,6 +167,12 @@ def main():
         f"Development only. {summary['matched']}/{summary['incidents']} matched alerts, "
         f"{summary['root_first']} first-place diagnoses, {summary['early_alerts']} early alerts."
     )
+    seconds = summary["eligible_early_s"]
+    if seconds:
+        rate = summary["early_alerts"] * 3600 / seconds
+        print(f"{rate:.2f} early alerts per eligible hour ({seconds} pre-injection seconds).")
+    else:
+        print("Early alert rate unavailable. No eligible pre-injection checks.")
     print("Verified all replay files." if args.verify_only else ROOT / OUTPUT / "index.html")
 
 

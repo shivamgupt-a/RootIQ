@@ -76,7 +76,12 @@ export function inspect(run: Replay, preferred: string) {
   const alerts = run.events.filter(e => e.kind === 'alert')
   const reports = new Map(run.events.filter(e => e.kind === 'diagnosis')
     .map(e => [e.alert_id, e]))
-  const selected = alerts.find(a => a.alert_id === preferred) ?? alerts.at(-1)
+  // Follow a newly completed diagnosis, but keep a simultaneous new alert
+  // visible. An explicit history selection takes precedence over either.
+  const latest = alerts.at(-1)
+  const event = run.events.at(-1)
+  const active = preferred || (event && latest && event.second > latest.second ? event.alert_id : '')
+  const selected = alerts.find(a => a.alert_id === active) ?? latest
   const report = selected && reports.get(selected.alert_id)
   return { alerts, reports, selected, report }
 }

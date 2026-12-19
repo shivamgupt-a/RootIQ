@@ -126,6 +126,19 @@ def test_replay_rejects_invalid_inputs_before_scoring():
         replay(ID, frame.assign(unknown_signal=1))
 
 
+def test_early_exposure_counts_eligible_bins_once_and_includes_injection_boundary(runner):
+    labels = {ID: ("RE1", int(TIMES[300].timestamp()), "api")}
+    checks = [
+        {"second": 270, "eligible": 0},
+        {"second": 275, "eligible": 3},
+        {"second": 300, "eligible": 1},
+        {"second": 305, "eligible": 2},
+    ]
+    run = {"incident_id": ID, "checks": checks}
+    assert runner.early_exposure([run], {ID: TIMES[0]}, labels) == 10
+    assert runner.early_exposure([run], {ID: TIMES[300]}, labels) == 0
+
+
 def test_evaluation_excludes_early_and_straddling_alerts_and_never_cherry_picks(runner):
     events = []
     for i, t in enumerate([270, 300, 310, 335, 405]):

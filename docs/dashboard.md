@@ -43,6 +43,12 @@ to the chart, rankings, evidence, map scores, alert history and export.
 The full recording is available in browser memory. For clients that require
 only a prefix over HTTP, use the API's `through_s` query parameter.
 
+Moving the clock follows the latest visible event. When a diagnosis arrives
+after a newer alert, the dashboard switches to the alert it explains.
+When both events arrive at the same second, playback shows the new alert.
+Choose the other alert in history to inspect its diagnosis. The opening
+view still selects the first diagnosis with a ranked candidate.
+
 An alert with insufficient follow-up time has no diagnosis. A completed
 analysis can also abstain when no metric has a qualifying shift. In both
 cases the trigger measurements remain available. A diagnosis can rank a

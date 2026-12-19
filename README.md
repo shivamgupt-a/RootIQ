@@ -32,14 +32,16 @@ shift through FastAPI without downloading RCAEval. Stop with `docker compose dow
 | --- | --- | --- |
 | [RE1 service ranking](#final-test-evaluation) | 19/25 first, 25/25 top three | Known onset, five held-out scenarios |
 | [RE2 service ranking](docs/re2_test.md#held-out-results) | 18/18 first | Known onset, six held-out scenarios |
-| [Automatic replay](docs/replay.md) | Median alert delay 45 s, 8/9 matched diagnoses ranked the injected service first | Nine development recordings, 24 pre-injection alerts |
+| [Automatic replay](docs/replay.md) | Median alert delay 45 s, 8/9 matched diagnoses ranked the injected service first | Nine development recordings, 24 early alerts in 1.99 eligible hours |
 
-Both held-out tests group repetitions by service and fault. Replay estimates
-onset from the measurements and uses previously inspected recordings.
+Both tests hold out service and fault combinations **within each dataset**.
+Two of the six RE2 test combinations also appear in RE1 training.
+Replay estimates onset from measurements on previously inspected recordings.
 These experiments do not measure live detection accuracy or prove causation.
 
 [Architecture](docs/architecture.md) · [Dashboard guide](docs/dashboard.md) ·
-[Release checks](docs/release.md) · [Project case study](docs/portfolio.md)
+[Release checks](docs/release.md) · [Project case study](docs/portfolio.md) ·
+[Project checkpoint](docs/checkpoint.md)
 
 ## Run the dashboard
 
@@ -377,8 +379,11 @@ Once both test runs are saved locally, run the following from RootIQ.
 This command checks the training, validation and test inputs. It recomputes
 both RE1 candidates on 25 recordings and verifies all 50 saved predictions,
 including the scores and alert counts. It also runs the RE2 verifier for
-18 recordings and 217 service rankings. A missing or changed prediction
-stops verification. The command leaves all records and reports untouched.
+18 recordings and 217 service rankings. A final check across the six
+registries rejects repeated IDs, identical metric files and scenario
+overlap between partitions of the same dataset. It reports cross-dataset
+scenario reuse separately. A missing or changed prediction stops
+verification. The command leaves all records and reports untouched.
 
 Use this check when auditing an existing run. The original RE1 report
 command reuses predictions when their plan and registry hashes match.

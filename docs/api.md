@@ -122,8 +122,10 @@ HTTP 503 indicates occupied analysis slots. Retry after the indicated delay.
 
 Use this unauthenticated API on loopback for local development. The recorded
 server reads only `reports/generated/replay/replay.json` at startup. Restart
-it after regenerating the archive. A schema and timeline check rejects
-unexpected fields, duplicate IDs and premature diagnoses. Run the separate
+it after regenerating the archive. Startup checks reject a different detector
+protocol, invalid trigger bins, missing or premature diagnoses and conflicts
+between service ranks, leaders and supporting metric scores. Alerts due
+after the recording ends may remain pending. Run the separate
 verification command above to check the snapshot against source telemetry.
 The server trusts the provenance of the supplied file.
 

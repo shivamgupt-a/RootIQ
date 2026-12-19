@@ -23,6 +23,21 @@ FIRST_CHECK = REFERENCE + SUPPORT
 SECOND = pd.Timedelta(seconds=1)
 
 
+def replay_protocol():
+    """Describe the replay settings shared by the archive writer and API reader."""
+    return {
+        "reference_s": REFERENCE,
+        "bin_s": BIN,
+        "support_s": SUPPORT,
+        "cooldown_s": COOLDOWN,
+        "diagnosis_window_s": WINDOW,
+        "threshold": DETECTOR.threshold,
+        "minimum_reference_bins": DETECTOR.min_reference_bins,
+        "minimum_coverage": DETECTOR.min_bin_coverage,
+        "relative_floor": FLOOR,
+    }
+
+
 def _thresholds(reference):
     """Vectorized reference_scale for rows with at least 24 valid bin medians."""
     center = np.nanmedian(reference, axis=1)

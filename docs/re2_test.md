@@ -139,8 +139,10 @@ on the frozen decisions. The report includes separate CSV tables for
 rankings, service evidence, first-place misses, incident results, scenario
 results and overall results, plus a JSON summary.
 
-These results cover one application and six held-out combinations of
-previously seen services and faults. Related repetitions limit the evidence
+These results cover one application and six combinations held out within
+RE2. Two also appeared in RE1 training, currency service CPU and product
+catalogue delay. All 215 metric files across the two studies have distinct
+checksums. Repeated scenarios limit the evidence
 for generalization. For example, CPU was the strongest signal for the
 checkout socket fault. Finding the right service leaves the failure mechanism
 open for investigation. Future method changes need fresh evaluation data.

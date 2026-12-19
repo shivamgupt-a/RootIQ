@@ -16,11 +16,11 @@ qualifying shift.
 
 **Split by scenario.** RCAEval repeats injected faults. A random split
 could put near-identical scenarios on both sides of an evaluation. RootIQ
-kept repetitions together across 125 RE1 and 90 RE2 Online Boutique
-recordings. The held-out results cover five and six distinct scenarios
-respectively. Repetitions make up the remaining observations.
+kept repetitions together within each dataset of 125 RE1 and 90 RE2
+Online Boutique recordings. The respective tests cover five and six
+scenarios. Two RE2 test combinations also appeared in RE1 training.
 
-**Measure unnecessary alerts alongside ranking.** On the
+**Measure early alerts alongside ranking.** On the
 [RE1 test](../README.md#final-test-evaluation), both statistical settings
 ranked the injected service first in 19 of 25 incidents and in the top
 three in all 25. The selected setting reduced pre-injection checks with

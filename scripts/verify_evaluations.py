@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 from prepare_re2_validation_set import require_record
 from prepare_test_set import PLAN_PATH, REGISTRY_PATH, test_plan
-from prepare_training_set import digest, training_plan
+from prepare_training_set import digest, read_json, training_plan
 from prepare_training_set import prepare as prepare_training
 from prepare_validation_set import prepare as prepare_validation
 from prepare_validation_set import prepare_holdout, validation_plan
@@ -60,6 +60,37 @@ def verify_re1(root):
     return summarize(evaluate_predictions(predictions, cases, plan), "candidate")
 
 
+def audit_partitions(root):
+    """Check reuse across the six verified registries without loading telemetry again."""
+    ids, hashes = set(), set()
+    scenarios = {}
+    for dataset, prefix in (("RE1", ""), ("RE2", "re2_")):
+        seen = set()
+        for partition in ("training", "validation", "test"):
+            registry = read_json(root / "data/private" / f"{prefix}{partition}_set.json")
+            groups = set()
+            for case in registry["cases"]:
+                identifier = case["incident_id"]
+                checksum = registry["file_sha256"][f"data/blind/{identifier}/metrics.parquet"]
+                if identifier in ids or checksum in hashes:
+                    raise ValueError(
+                        "Repeated incident ID or metric file in evaluation registries."
+                    )
+                ids.add(identifier)
+                hashes.add(checksum)
+                groups.add((case["root_cause_service"], case["fault"]))
+            if groups & seen:
+                raise ValueError(f"{dataset} scenario crosses partition boundaries.")
+            seen.update(groups)
+            scenarios[dataset, partition] = groups
+
+    # Same application, separate experiments. Names can recur across datasets.
+    test = scenarios["RE2", "test"]
+    overlap = test & scenarios["RE1", "training"]
+    print(f"Verified {len(ids)} distinct IDs and metric file hashes. No within-dataset overlap.")
+    print(f"RE2 test combinations also in RE1 training: {len(overlap)}/{len(test)}.")
+
+
 def main():
     results = verify_re1(ROOT)
     print(f"Verified {results.incidents.sum()} RE1 predictions.")
@@ -70,6 +101,7 @@ def main():
         f"Verified {summary['ranking_rows']} RE2 service rankings. "
         f"Top-1 {overall['top_1']}/{overall['incidents']}, MRR {overall['mrr']:.3f}."
     )
+    audit_partitions(ROOT)
 
 
 if __name__ == "__main__":

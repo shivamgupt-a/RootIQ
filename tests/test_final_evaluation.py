@@ -102,3 +102,29 @@ def test_replay_checks_prediction_contents_without_replacing_files(runner, monke
     metrics.write_bytes(b"changed")
     with pytest.raises(ValueError, match="metrics changed"):
         audit.replay_re1(tmp_path, plan, registry)
+
+
+def test_partition_audit_distinguishes_scenario_reuse_from_file_reuse(
+    runner, monkeypatch, tmp_path, capsys
+):
+    import verify_evaluations as audit
+
+    registries = {}
+    for prefix in ("", "re2_"):
+        for partition in ("training", "validation", "test"):
+            key = prefix + partition
+            fault = "cpu" if key in ("training", "re2_test") else key
+            registries[key + "_set.json"] = {
+                "cases": [{"incident_id": key, "root_cause_service": "shop", "fault": fault}],
+                "file_sha256": {f"data/blind/{key}/metrics.parquet": key},
+            }
+    monkeypatch.setattr(audit, "read_json", lambda path: registries[path.name])
+    audit.audit_partitions(tmp_path)
+    assert "RE2 test combinations also in RE1 training: 1/1" in capsys.readouterr().out
+    registries["test_set.json"]["cases"][0]["fault"] = "cpu"
+    with pytest.raises(ValueError, match="RE1 scenario"):
+        audit.audit_partitions(tmp_path)
+    registries["test_set.json"]["cases"][0]["fault"] = "test"
+    registries["re2_test_set.json"]["file_sha256"]["data/blind/re2_test/metrics.parquet"] = "test"
+    with pytest.raises(ValueError, match="Repeated"):
+        audit.audit_partitions(tmp_path)

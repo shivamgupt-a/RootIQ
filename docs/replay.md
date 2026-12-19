@@ -119,6 +119,15 @@ An early alert indicates a pre-injection deviation. The dataset
 does not label every unrelated event, so the count cannot establish a
 production false-positive rate.
 
+The replay command also reports **12.08 early alerts per eligible hour**
+across the nine recordings. The 24 alerts occurred during 7,155 eligible
+seconds. Each completed five-second check ending at or before injection
+counts once if at least one metric had enough data. This excludes warm-up
+and gaps without eligible checks. Cooldown periods still count toward
+exposure. Pool the seconds before dividing because the recordings differ
+in length. The rate is unavailable when there are no eligible checks.
+The calculation runs after scoring and leaves the saved files unchanged.
+
 These nine previously inspected examples helped develop the rule. They
 provide no held-out estimate of detection accuracy. Playback uses recorded
 event time and assumes ordered measurements. It does not test ingestion
