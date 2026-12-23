@@ -190,11 +190,24 @@ def test_reject_invalid_archive_at_startup(archive, tmp_path, corruption):
         lambda a, r, t, d: t.update(signals={}),
         lambda a, r, t, d: t["signals"]["cart_cpu"]["bin_medians"].pop(),
         lambda a, r, t, d: t["signals"]["cart_cpu"].update(direction="down"),
+        lambda a, r, t, d: r["events"].clear(),
         lambda a, r, t, d: r["events"].pop(),
         lambda a, r, t, d: d.update(leaders=["wrong"]),
         lambda a, r, t, d: d["services"][0].update(rank=2),
         lambda a, r, t, d: d["services"][0].update(evidence_id="E404"),
         lambda a, r, t, d: d["evidence"][0].update(metric_score=0),
+        lambda a, r, t, d: d["evidence"][0].update(before_samples=-1),
+        lambda a, r, t, d: d["evidence"][0].update(after_samples=181),
+        lambda a, r, t, d: d["evidence"][0].update(before_samples=1),
+        lambda a, r, t, d: d["evidence"][0].update(before_median=None),
+        lambda a, r, t, d: d["evidence"][0].update(change=-4),
+        lambda a, r, t, d: d["evidence"][0].update(threshold=4),
+        lambda a, r, t, d: d["evidence"][0].update(metric="shop_cpu"),
+        lambda a, r, t, d: d["evidence"].append({**d["evidence"][0], "id": "E002"}),
+        lambda a, r, t, d: d["services"][0].update(available_signals=0),
+        lambda a, r, t, d: d.update(score_gap=0),
+        lambda a, r, t, d: d.update(references=["E404"]),
+        lambda a, r, t, d: d["next_checks"][0].update(references=["E404"]),
     ],
     ids=[
         "protocol",
@@ -203,11 +216,24 @@ def test_reject_invalid_archive_at_startup(archive, tmp_path, corruption):
         "empty",
         "bins",
         "direction",
+        "lost-alert",
         "lost-diagnosis",
         "leader",
         "rank",
         "evidence",
         "score",
+        "negative-count",
+        "excess-count",
+        "unsupported-score",
+        "missing-median",
+        "wrong-change",
+        "threshold-boundary",
+        "misattributed-metric",
+        "repeated-metric",
+        "signal-count",
+        "invented-gap",
+        "explanation-link",
+        "action-link",
     ],
 )
 def test_archive_rejects_inconsistent_evidence(archive, tmp_path, corrupt):
@@ -235,3 +261,37 @@ def test_archive_permits_pending_alerts_and_tied_leaders(archive):
     result = Archive.model_validate(archive).runs[0].events[-1].result
     assert result.leaders == ["a", "b"]
     assert [s.rank for s in result.services] == [2, 2]
+
+
+def test_archive_credits_tied_runners_up_and_allows_cooldown(archive):
+    from rootiq.api.schemas import Archive
+
+    # A fourth signal starts during cooldown. It must not require another alert.
+    data = Telemetry(
+        incident_id=ID,
+        metrics={
+            "a_cpu": [1] * 240 + [9] * 181,
+            "b_cpu": [1] * 240 + [5] * 181,
+            "c_cpu": [1] * 240 + [5] * 181,
+            "d_cpu": [1] * 250 + [2] * 171,
+            "e_cpu": [None] * 421,
+        },
+    )
+    run = archive["runs"][0]
+    run.update(replay(ID, data.frame()))
+    alert, diagnosis = Archive.model_validate_json(json.dumps(archive)).runs[0].events
+    assert len(alert.signals) == 3
+    assert diagnosis.result.references == ["E001", "E002", "E003"]
+    result = run["events"][1]["result"]
+    result["references"].pop()
+    with pytest.raises(ValueError, match="cite incorrect evidence"):
+        Archive.model_validate(archive)
+
+
+def test_archive_allows_no_alert_and_sparse_windows(archive):
+    from rootiq.api.schemas import Archive
+
+    run = archive["runs"][0]
+    for values in ([1] * 421, [1] * 240 + [5] * 30 + [None] * 151):
+        run.update(replay(ID, Telemetry(incident_id=ID, metrics={"a_cpu": values}).frame()))
+        Archive.model_validate_json(json.dumps(archive))

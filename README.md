@@ -53,6 +53,10 @@ the same. On [30 new RE3 recordings](docs/independent_replay.md), grouping
 reduced early notifications from 60 to 46 and total notifications from 176
 to 124 without losing or delaying a match. The API still uses the original policy.
 
+A separate [development cooldown study](docs/checkpoint.md#cooldown-experiment)
+found that letting each service alert independently increased early alerts
+from 24 to 53. No matched incident received an earlier alert or a better rank.
+
 [Architecture](docs/architecture.md) · [Dashboard guide](docs/dashboard.md) ·
 [Release checks](docs/release.md) ·
 [Project checkpoint](docs/checkpoint.md)
@@ -418,6 +422,19 @@ verification. The command leaves all records and reports untouched.
 
 Use this check when auditing an existing run. The original RE1 report
 command reuses predictions when their plan and registry hashes match.
+
+When the local test and diagnosis reports are available, include them in
+the same audit. Run this command in place of the one above.
+
+```powershell
+.\.venv\Scripts\python.exe -B scripts/verify_evaluations.py --reports
+```
+
+This also checks the six RE1 test exports, ten RE2 test exports and 38 RE2
+diagnosis files against the verified scores. It renders temporary copies
+under `.cache/` and reports missing, extra or changed exports. It leaves
+the originals in place. The [checkpoint](docs/checkpoint.md#repeat-the-local-audit)
+lists the separate automatic replay checks.
 
 ## Training comparison
 

@@ -66,17 +66,42 @@ class Evidence(Contract):
     id: str
     metric: str
     service: str
-    before_samples: int
-    after_samples: int
+    before_samples: int = Field(ge=0, le=WINDOW)
+    after_samples: int = Field(ge=0, le=WINDOW)
     before_median: float | None
     after_median: float | None
     reference_scale: float | None
-    threshold: float | None
+    threshold: float | None = Field(ge=0)
     metric_score: float | None = Field(ge=0, le=1)
     scale_policy: str
     status: Literal["above_threshold", "within_threshold", "insufficient_samples"]
     change: float | None
     trend: list[float | None] | None = None
+
+    @model_validator(mode="after")
+    def check_windows(self) -> Self:
+        if (self.before_samples == 0) != (self.before_median is None) or (
+            (self.after_samples == 0) != (self.after_median is None)
+        ):
+            raise ValueError("Sample counts disagree with window medians.")
+        before, after = self.before_median, self.after_median
+        shift = None if before is None or after is None else after - before
+        if self.change != shift:
+            raise ValueError("Reported change disagrees with window medians.")
+        if min(self.before_samples, self.after_samples) < MIN_SAMPLES:
+            if self.metric_score is not None or self.threshold is not None:
+                raise ValueError("Cannot score a window with insufficient samples.")
+            status = "insufficient_samples"
+        else:
+            if self.threshold is None or self.metric_score is None or shift is None:
+                raise ValueError("Missing score or threshold.")
+            above = abs(shift) > self.threshold
+            if above != (self.metric_score > 0):
+                raise ValueError("Score contradicts the threshold.")
+            status = "above_threshold" if above else "within_threshold"
+        if self.status != status:
+            raise ValueError("Metric status disagrees with the window evidence.")
+        return self
 
 
 class Suggestion(Contract):
@@ -114,10 +139,13 @@ class Diagnosis(Contract):
         names = {row.service for row in self.services}
         if len(sources) != len(self.evidence) or len(names) != len(self.services) or not names:
             raise ValueError("Expected distinct service and evidence identifiers.")
+        owners = metric_services([row.metric for row in self.evidence])
+        if len(owners) != len(self.evidence):
+            raise ValueError("Duplicate evidence metric.")
         best = {}
         for row in self.evidence:
-            if row.service not in names:
-                raise ValueError("Unknown evidence service.")
+            if row.service not in names or row.service != owners[row.metric]:
+                raise ValueError("Incorrect evidence service.")
             if row.metric_score is not None:
                 best[row.service] = max(row.metric_score, best.get(row.service, 0))
 
@@ -127,6 +155,8 @@ class Diagnosis(Contract):
         leaders = []
         for i, service in enumerate(self.services):
             score = best.get(service.service)
+            if service.available_signals != int(score is not None):
+                raise ValueError("Signal count disagrees with metric availability.")
             if service.score != score or service.rank != ranks.get(score):
                 raise ValueError("Service ranking disagrees with its metric scores.")
             if not score:
@@ -152,6 +182,17 @@ class Diagnosis(Contract):
         outcome = "abstained" if not leaders else "ranked" if len(leaders) == 1 else "tied"
         if self.leaders != leaders or self.outcome != outcome:
             raise ValueError("Diagnosis disagrees with leading services.")
+        gap = scores[0] - scores[1] if len(scores) >= 2 else None
+        if self.score_gap != gap:
+            raise ValueError("Score gap disagrees with the leading scores.")
+        # Cite the top two positions, including everyone tied at either position.
+        count = ranks[scores[1]] if len(scores) >= 2 else len(scores)
+        refs = [service.evidence_id for service in self.services[:count]]
+        checks = [[ref] for ref in refs[: len(leaders)]]
+        if len(refs) != 1:
+            checks.append(refs)  # Comparison, or an uncited coverage check on abstention.
+        if self.references != refs or [action.references for action in self.next_checks] != checks:
+            raise ValueError("Diagnosis or suggested checks cite incorrect evidence.")
         return self
 
 
@@ -254,6 +295,20 @@ class SavedRun(Replay):
                     raise ValueError("Unmatched or premature diagnosis.")
         if any(due <= self.duration_s for due in pending.values()):
             raise ValueError("Missing diagnosis in a completed recording.")
+        # Even with only counts, an increase guarantees at least that many fresh signals.
+        # A gap resets persistence. A cooldown suppresses alerts but still updates counts.
+        alerts = {e.second: len(e.signals) for e in self.events if isinstance(e, Alert)}
+        last_alert = -COOLDOWN
+        prior = None
+        for check in self.checks:
+            previous_count = prior.confirmed if prior and check.second == prior.second + BIN else 0
+            if check.second - last_alert >= COOLDOWN and (
+                check.confirmed - previous_count > alerts.get(check.second, 0)
+            ):
+                raise ValueError("Missing alert or fresh signals at a confirmed check.")
+            if check.second in alerts:
+                last_alert = check.second
+            prior = check
         return self
 
 

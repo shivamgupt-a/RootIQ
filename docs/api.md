@@ -122,12 +122,17 @@ HTTP 503 indicates occupied analysis slots. Retry after the indicated delay.
 
 Use this unauthenticated API on loopback for local development. The recorded
 server reads only `reports/generated/replay/replay.json` at startup. Restart
-it after regenerating the archive. Startup checks reject a different detector
-protocol, invalid trigger bins, missing or premature diagnoses and conflicts
-between service ranks, leaders and supporting metric scores. Alerts due
-after the recording ends may remain pending. Run the separate
-verification command above to check the snapshot against source telemetry.
-The server trusts the provenance of the supplied file.
+it after regenerating the archive. Startup checks cover the detector
+settings, trigger bins, event timing and diagnoses. A rise in confirmed
+signals outside cooldown sets a lower bound on fresh triggers. The loader
+rejects an alert stream that falls below that bound. A diagnosis can
+remain pending if the recording ends before its due time.
+
+The loader checks sample counts, median changes, threshold decisions,
+metric ownership, ranks, score gaps and evidence links in the explanation
+and suggested checks. Counts alone cannot identify every change of signal
+or verify the original measurements. Use `scripts/run_replay.py --verify-only`
+to recompute the whole archive against trusted source telemetry.
 
 For a container with Docker Desktop in Linux container mode, run from RootIQ.
 The build excludes private data and generated reports. The process runs

@@ -16,9 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 REPORT_PATH = Path("reports/generated/re2_diagnosis")
 
 
-def run(root):
+def build_reports(root, summary, tables):
     # Reuse the verifier's fresh scores. Never pass its labelled evaluation tables on.
-    summary, tables = verify_test(root, verify_only=True)
     blind = {
         name: tables[name].groupby("incident_id", sort=False).indices
         for name in ("rankings", "service_evidence", "metric_evidence")
@@ -54,6 +53,11 @@ def run(root):
             replay.append({"incident_id": identifier, **{field: row[field] for field in FIELDS}})
     if replay != batch["rankings"]:
         raise ValueError("Diagnoses disagree with the frozen blind predictions.")
+    return reports
+
+
+def run(root):
+    reports = build_reports(root, *verify_test(root, verify_only=True))
     write_reports(root / REPORT_PATH, reports)
     return reports
 

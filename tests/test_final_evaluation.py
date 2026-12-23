@@ -104,6 +104,59 @@ def test_replay_checks_prediction_contents_without_replacing_files(runner, monke
         audit.replay_re1(tmp_path, plan, registry)
 
 
+def test_report_audit_checks_membership_and_content_without_repair(runner, tmp_path):
+    import verify_evaluations as audit
+
+    def render(output, content):
+        (output / "index.html").write_bytes(content)
+
+    relative = Path("reports/generated/test")
+    output = tmp_path / relative
+    args = tmp_path, relative, render, b"correct\n"
+    with pytest.raises(FileNotFoundError):
+        audit.check_exports(*args)
+    assert not output.exists()
+    output.mkdir(parents=True)
+    with pytest.raises(ValueError, match="index.html"):
+        audit.check_exports(*args)
+    render(output, b"correct\r\n")
+    audit.check_exports(*args)
+    render(output, b"stale\n")
+    with pytest.raises(ValueError, match="index.html"):
+        audit.check_exports(*args)
+    assert (output / "index.html").read_bytes() == b"stale\n"
+    (output / "old.json").write_bytes(b"{}")
+    with pytest.raises(ValueError, match="old.json"):
+        audit.check_exports(*args)
+    assert not list((tmp_path / ".cache").iterdir())
+
+
+@pytest.mark.parametrize(
+    ("name", "original", "reordered", "changed"),
+    [
+        ("incident_results.csv", "id,rank\na,1\nb,2", "rank,id\n1,a\n2,b", "rank,id\n2,a\n1,b"),
+        (
+            "predictions.jsonl",
+            '{"id":"a","rank":1}\n{"id":"b","rank":2}',
+            '{"rank":1,"id":"a"}\n{"rank":2,"id":"b"}',
+            '{"rank":2,"id":"b"}\n{"rank":1,"id":"a"}',
+        ),
+    ],
+)
+def test_report_audit_preserves_values_and_row_order(
+    runner, tmp_path, name, original, reordered, changed
+):
+    import verify_evaluations as audit
+
+    path = tmp_path / name
+    path.write_text(original, encoding="utf-8")
+    expected = audit.export_content(path)
+    path.write_text(reordered, encoding="utf-8")
+    assert audit.export_content(path) == expected
+    path.write_text(changed, encoding="utf-8")
+    assert audit.export_content(path) != expected
+
+
 def test_partition_audit_distinguishes_scenario_reuse_from_file_reuse(
     runner, monkeypatch, tmp_path, capsys
 ):

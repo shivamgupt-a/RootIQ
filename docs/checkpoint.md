@@ -1,71 +1,107 @@
 # RootIQ project checkpoint
 
-**Decision** · Keep the current statistical detector and metrics-only ranker.
-The next research question is how often automatic replay finds the right
-service soon enough to be useful, at what alert volume. The evidence for
-ranking with a known onset is stronger than the evidence for finding that
-onset independently.
+**23 December 2026** · Reviewed the work through the portfolio release at
+`2336725` and checked the changes below locally.
 
-## What the current system covers
+RootIQ helps an engineer decide which microservice to inspect first.
+It replays recorded telemetry, detects sustained changes and ranks services
+with links to the measurements behind each hypothesis. The plan covers
+data quality, reproducible experiments, automatic replay, a usable API and
+dashboard, release verification and an interview demonstration.
 
-| Area | Evidence reviewed | Decision |
-| --- | --- | --- |
-| Data and EDA | [Initial EDA](eda_workflow.md) uses one development incident. Dataset-wide counts describe the catalog. [RE2 training](re2_evidence.md) adds multimodal coverage checks. | Retain the distinction between catalog coverage and measured telemetry. |
-| Splits | 125 RE1 and 90 RE2 recordings, 215 distinct IDs and metric file hashes. No service and fault combination crosses partitions within a dataset. | Keep both frozen splits. Two of six RE2 test combinations occurred in RE1 training. The studies share an application. |
-| RE1 models | On [75 training cases](scenario_split.md#training-comparison), the statistical method ranked 53 roots first and Isolation Forest ranked 37 first. Both statistical settings scored 19/25 on the known-onset test. Selection reduced one-minute checks with alerts from 21 to 8. | Keep the selected statistical setting. Avoid fitting a forest in the API. |
-| Graph, logs and traces | [RE2 validation](re2_validation.md#validation-results) compared eight methods. Metrics alone tied the best graph variant. [RE2 test](re2_test.md) reproduced 18/18 first-place hits across six scenarios with known onset. | Keep the experiments for comparison. The service map provides context. The deployed ranking uses metrics alone. |
-| Explanations | All 217 service rows in the 18 generated diagnosis records matched the saved predictions. | Show measurements, uncertainty, ties and abstentions. A service rank cannot establish fault type or direction of propagation. |
-| Automatic replay | [Nine development recordings](replay.md#measured-development-results) produced 59 alerts. Of 55 completed diagnoses, 36 ranked a service and 19 abstained. Four alerts lacked follow-up time. | Keep detection delay separate from diagnosis delay. The respective medians for matched events were 45 and 195 seconds. |
-| Serving and UI | FastAPI supports submitted metrics and a local replay archive. The React UI already handles seeking, evidence and the dependency map. | Maintain one interactive dashboard. The standalone demo uses the same UI. A second Streamlit application would duplicate it. |
-| Release | [Local release checks](release.md) exercised both API modes, the compiled dashboard and the portable demo. | Container startup, hosted CI status and a visual browser walkthrough still require verification. |
+**Decision** · Keep the statistical detector, metrics-only ranking and
+60-second global cooldown. The main open problem is finding more incidents
+without flooding the operator with alerts. The application analyzes
+recordings and submitted measurements. Live monitoring and automated
+remediation remain outside the evaluated scope.
 
-## Corrections made at this checkpoint
+## Audit against the plan
 
-- The archive loader accepted negative counts, a mismatched protocol,
-  missing completed diagnoses and rankings that contradicted the evidence.
-  The reader and writer now share detector settings. Validation checks
-  timing, trigger support, service ranks, ties and evidence links. Full
-  verification against telemetry remains a separate operation.
-- In 11 of 55 completed diagnoses a later alert had already arrived or
-  arrived at the same second. Jumping to a diagnosis could leave the
-  wrong alert selected. Playback now follows the event reached, with
-  explicit handling for simultaneous events and manual selection.
-- The offline verifier checks reuse across the six registries using
-  the existing verified hashes. Identical file hashes detect exact copies.
-  They cannot rule out every possible transformation of the same measurements.
-- The console now reports **24 early alerts over 7,155 eligible seconds**,
-  or **12.08 per eligible hour**. The short observation period and lack of
-  exhaustive labels for unrelated events make this a development measure.
-  The frozen ranking protocols, predictions and replay artifacts are unchanged.
+| Area | Evidence and decision |
+| --- | --- |
+| Data and exploratory analysis | The [initial EDA](eda_workflow.md) examines one development incident. Catalog counts describe the available recordings. [RE2 training](re2_evidence.md) checks multimodal coverage. Keep those scopes separate. |
+| Split integrity | The six RE1 and RE2 registries contain 215 distinct IDs and metric file hashes. No service and fault group crossed partitions within either dataset. Two of six RE2 test combinations also occurred in RE1 training. Exact hashes cannot detect every transformed copy. |
+| Detector selection | The [training comparison](scenario_split.md#training-comparison) favored statistics over Isolation Forest, 53/75 versus 37/75 first-place hits. Both frozen statistical settings achieved 19/25 first and 25/25 top three with a known onset. The selected setting reduced one-minute pre-injection checks with alerts from 21 to 8. |
+| Logs, traces and dependencies | Among [eight RE2 methods](re2_validation.md#validation-results), metrics alone tied the strongest graph variant. Keep the graph as investigation context. The [known-onset RE2 test](re2_test.md) reproduced 18/18 first across six scenarios and 217 service rankings. |
+| Explanations | All 18 [diagnoses](diagnosis.md) agreed with the frozen rankings. Keep ties, abstentions and evidence links visible. The score measures a relative change and cannot establish causation. |
+| Development replay | [Nine recordings](replay.md) produced 59 alerts and 55 completed diagnoses, including 19 abstentions. Four remained pending. The [12-policy study](alert_study.md) reduced notifications to 47 with ten-minute grouping. |
+| Independent replay | On [30 new Online Boutique recordings](independent_replay.md), 27 matched within 180 seconds and 19 ranked the injected service first. Median delays among matches were 55 seconds to alert and 205 to diagnosis. Grouping reduced early notifications from 60 to 46, yet all 30 recordings still had an early notification. |
+| Published baselines | With shared automatic alerts, [RootIQ and filtered N-Sigma](published_benchmark.md) ranked the root first in 25 vs 20 of 30 Sock Shop recordings and 19 vs 18 of 30 Online Boutique recordings. Filtered N-Sigma led 27 vs 22 on Online Boutique with known onset. N-Sigma and BARO comparisons cover ranking only. The Online Boutique recordings are reused here. |
+| Serving and release | Verified both [API modes](api.md), dashboard build, playback and the offline demo locally. [Hosted CI for 2336725](https://github.com/shivamgupt-a/RootIQ/actions/runs/50521211382) passed the test and container jobs, including Chrome checks. CI uses synthetic data. Run both jobs again on the next pushed revision. |
+| Performance | Reconciled 1,016 recorded latencies across ten workloads with the CSV, summary statistics and HTML report. The [benchmark](performance.md) measures the API at `a323f97`. Its 108 development replay calls had a 529 ms median and 1,328 ms p95. These are historical serial HTTP timings. |
+| Portfolio | The [case study](portfolio.md) distinguishes elapsed recording time from API runtime. The local portfolio ZIP contains the project brief and standalone synthetic demo. Both matched their source files and the demo matched a fresh build. Keep private career files and recordings out of Git. |
 
-## Next evaluation
+## Corrections and verification
 
-1. Before inspecting additional recordings, record the data revision,
-   service and fault groups, allowed metric families, missing-data rules,
-   detector configuration and matching rule. Check compatibility using
-   development data. Keep the 215 previously inspected recordings outside
-   any new independent test.
-2. Compare the current rule with one published baseline under identical
-   input, timing and coverage conditions. The present comparisons use
-   project implementations. A matched published benchmark remains open.
-3. Run the detector with the injection schedule hidden. Save the entire
-   event batch before joining labels. Match only the first alert with a
-   fully post-injection support window within 180 seconds. Retain unmatched
-   incidents in the denominator.
-4. Report matched and missed incidents, early alerts per eligible hour,
-   alert and diagnosis delay, pending cases, abstentions and the fraction
-   of **all** incidents with the injected service first. Break results
-   down by scenario so repetitions do not obscure failures.
+- The original RE1 report runner can reuse saved predictions after checking
+  input hashes. Its code is part of the frozen experiment. The separate
+  [verifier](../scripts/verify_evaluations.py) now supports `--reports`.
+  It recomputes all 50 RE1 predictions and 217 RE2 service rows, reuses the
+  RE2 tables for diagnosis and checks all **54 final exports**. All matched.
+  It tolerates platform line endings and key or column ordering differences
+  between initial and cached RE1 exports. Row order and values still matter.
+- The API previously accepted deliberately altered archive copies with
+  impossible sample counts, contradictory shifts, broken citations or
+  missing alerts. [Validation](../src/rootiq/api/schemas.py) now rejects
+  those inconsistencies. All nine unmodified recordings still load.
+  The full replay check remains necessary to verify raw measurements.
+- The previous checkpoint listed independent replay, benchmarking and
+  hosted release checks as pending. The evidence above supersedes that list.
+  Scoring, frozen source hashes, private records and API alert policy are
+  unchanged.
 
-Keep live ingestion, fault simulation, searchable incident memory and
-learned graph models as research extensions. An independent replay test
-would provide the evidence needed to prioritize those investments.
+## Cooldown experiment
+
+The [three missed RE3 alerts](independent_replay.md#failure-analysis-after-evaluation)
+followed a Redis disk I/O alert whose support window spanned injection.
+The global cooldown then blocked fresh signals from the injected service.
+Grouping already emitted notifications cannot recover a blocked signal.
+
+The [development comparison](../scripts/study_cooldown.py) tested a separate
+60-second clock per service. It merges alerts at the same second, retains
+the original windows and thresholds and applies no notification grouping.
+Both policies share rolling checks and reuse diagnoses at identical onsets.
+The script verifies the global replay against the saved archive before it
+joins labels. Only the original nine development recordings enter this test.
+
+| Development measure | Global | Per service |
+| --- | ---: | ---: |
+| Total alerts | 59 | 124 |
+| Alerts before injection | 24 | 53 |
+| Early alerts per eligible hour | 12.08 | 26.67 |
+| Completed diagnoses that abstained | 19 | 55 |
+| Matches within 180 seconds | 9/9 | 9/9 |
+| Injected service first | 8/9 | 8/9 |
+| Median alert / diagnosis delay | 45 / 195 s | 45 / 195 s |
+
+Recordings 5 and 9 account for 56 of the 65 additional alerts. Every
+recording retained its original match delay and injected-service rank.
+The baseline already matched all nine, so these data cannot show whether
+the alternative recovers misses. Early alerts are a workload proxy over
+7,155 eligible seconds. The recordings lack exhaustive labels for unrelated
+events. Keep the current policy.
+
+## Priorities
+
+1. Use synthetic overlapping incidents to test a narrower rule for
+   preserving new evidence during cooldown. Measure missed signals,
+   duplicate notifications, delays and ranks together. Use previously
+   inspected recordings only for development. Freeze a candidate and an
+   alert budget before any new independent evaluation.
+2. If replay throughput becomes limiting, profile repeated diagnoses first.
+   Metric evidence accounted for 71–72% of profiled replay time on two slow
+   recordings. Check missing values, exact thresholds, ties and evidence
+   against the frozen scorer before proposing a faster implementation.
+3. For an interview, [walk through the demo](release.md#one-minute-walkthrough)
+   at 06:59 and 07:00, then explain one missed alert and the cooldown result.
+   A second dashboard or a more complex model would add maintenance without
+   addressing this failure.
 
 ## Repeat the local audit
 
 Run in PowerShell from RootIQ after [setup](../README.md#windows-setup)
-and the [dashboard build](../README.md#run-the-dashboard). Only the last
-two commands require the existing private experiment records.
+and installing the [dashboard dependencies](../README.md#run-the-dashboard).
+The demo builder refreshes the ignored synthetic HTML file.
 
 ```powershell
 .\.venv\Scripts\python.exe -B -m pytest -q
@@ -73,8 +109,19 @@ two commands require the existing private experiment records.
 .\.venv\Scripts\python.exe -B -m ruff format --check .
 npm.cmd --prefix dashboard test
 node --test tests/replay_player.test.cjs
+npm.cmd --prefix dashboard run build
 .\.venv\Scripts\python.exe -B scripts/build_demo.py
 node dashboard/tests/portable.mjs
-.\.venv\Scripts\python.exe -B scripts/verify_evaluations.py
+```
+
+The following checks require the existing private datasets, frozen records
+and generated reports. They leave the saved results in place.
+
+```powershell
+.\.venv\Scripts\python.exe -B scripts/verify_evaluations.py --reports
 .\.venv\Scripts\python.exe -B scripts/run_replay.py --verify-only
+.\.venv\Scripts\python.exe -B scripts/run_alert_study.py --verify-only
+.\.venv\Scripts\python.exe -B scripts/run_independent_replay.py --verify-only
+.\.venv\Scripts\python.exe -B scripts/run_published_benchmark.py --verify-only
+.\.venv\Scripts\python.exe -B scripts/study_cooldown.py
 ```
