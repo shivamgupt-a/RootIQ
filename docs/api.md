@@ -7,16 +7,9 @@ Neither path accepts a filename, URL or private evaluation registry.
 
 ## Start the service
 
-Use [Windows setup](../README.md#windows-setup) on a fresh checkout.
-For an existing RootIQ environment, install the API dependencies with
-the following command from the repository root.
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -c requirements-lock.txt -r requirements-api.txt
-```
-
-The original dependency lock is an input to the frozen evaluation. The
-separate API requirements preserve that checksum.
+Follow the [Python setup](README.md#windows-setup) from the repository
+root. The API dependencies have a separate requirements file so the
+original evaluation lock retains its checksum.
 
 For a demo without a dataset, start the analysis server.
 

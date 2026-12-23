@@ -62,7 +62,7 @@ before using any speedup. The benchmark leaves scoring and alert rules unchanged
 
 ## Reproduce the measurements
 
-Follow [Windows setup](../README.md#windows-setup) with the API dependencies.
+Follow [Windows setup](README.md#windows-setup) with the API dependencies.
 Run from the repository root on an otherwise idle machine. Keep the power
 mode unchanged. The runner starts and stops its own servers on ephemeral
 loopback ports. No dashboard build or Docker installation is needed.

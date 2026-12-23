@@ -1,13 +1,14 @@
-# Phase 22 · Automatic detection reliability
+# Detection reliability and alert volume
 
-The [independent RE3 replay](independent_replay.md) has since tested the
-grouping candidate on 30 new recordings using a frozen comparison rule.
+Grouping repeat notifications for ten minutes reduced early notifications
+from 24 to 18 and total notifications from 59 to 47 across nine development
+recordings. The [independent replay](independent_replay.md) tested that rule
+on 30 additional recordings.
 
-**Recommendation** · Compare the current detector with ten-minute notification
-grouping on fresh recordings. Keep the deployed rule unchanged for now.
-Grouping reduced early notifications by 25% and total notifications by 20.3%
-in this development study. A repeat might represent a second failure, so the
-next evaluation should include multiple faults affecting the same metric.
+The API retains the original notification policy. A second failure could
+affect the same metric before the grouping interval expires. The separate
+[cooldown study](checkpoint.md#cooldown-experiment) examines which signals
+can trigger an alert before grouping takes place.
 
 ## What changed across the nine recordings?
 

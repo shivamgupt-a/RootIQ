@@ -1,30 +1,22 @@
-# Statistical baseline: from EDA to a reusable detector
+# RE1 statistical detection baseline
 
-## What is implemented
-
-A telemetry-only statistical detector now produces metric evidence and a service
-suspicion ranking. It does not infer a causal graph or learn service labels.
-The executed report is `reports/generated/statistical_baseline/index.html`.
-
-An analogy: compare a patient's current measurements with an earlier reference,
-then ask whether unusual readings persist. The loudest symptom still does not
-necessarily identify the originating disease. Likewise, strong service evidence
-is not proof that the service caused the incident.
+The detector compares each metric with its own recent history, checks
+whether deviations persist and ranks services by the strength of those
+changes. The report links every ranking to the supporting measurements.
+It uses the known injection time to align windows during evaluation.
 
 ## Reproduce
 
-From RootIQ:
+Follow the [RE1 development setup](experiments.md#re1-development-and-split)
+to prepare the six recordings and create the scenario split. After that,
+run the baseline offline from the repository root.
 
 ```powershell
 .\.venv\Scripts\python.exe -B scripts/run_statistical_baseline.py
 ```
 
-The already prepared development set requires no network access. A fresh checkout
-can acquire the selected cases using `scripts/download_development_set.ps1`.
-Create/verify its frozen split with `scripts/create_scenario_split.py` before
-running the baseline. The baseline refuses held-out or unknown cases before
-reading per-incident telemetry.
-The existing dataset revision remains pinned. No dependency was added for this step.
+Open `reports/generated/statistical_baseline/index.html`. The runner
+checks training membership before reading each incident's telemetry.
 
 ## Data and scope
 
@@ -35,8 +27,9 @@ the additional measurements, with no search for favourable results.
 Labels and original case names remain in `data/private/development_set.json`.
 The private selection file reserves all six service/fault scenario groups for
 development. Other repetitions of these groups must not become held-out tests.
-The full RE1-OB catalogue now has a frozen 75/25/25 incident split. See
-`docs/scenario_split.md`; all six inspected scenarios belong to training.
+The [RE1 split](scenario_split.md) assigns 75 incidents to training, 25
+to validation and 25 to testing. All six inspected scenarios belong to
+training.
 
 New cases contain `workload` and latency-percentile suffixes absent from the first
 incident. The schema adapter maps those suffixes to component/family identities
@@ -123,13 +116,13 @@ candidate universe is not restricted to the five services chosen for injection.
 | Disk | productcatalogservice | 1 | 2 |
 | CPU | cartservice | 1 | 2 |
 
-These six cases are development smoke checks. They do not establish generalization
-or justify a resume claim of 83% benchmark accuracy.
+The six development recordings helped identify failure modes before
+validation. Their rankings cannot estimate performance on unseen scenarios.
 
-Four normal-check intervals produce alerts: 36 of 66 completed bins across the
-six one-minute checks. The bins are dependent and there are no dense metric-level
-anomaly labels, so this is an operational proxy rather than a calibrated false-alarm
-rate or anomaly-detection F1 score.
+Four of the six one-minute checks produced alerts, covering 36 of 66
+completed bins. Adjacent bins are dependent and the recordings lack
+exhaustive labels for metric anomalies. These counts describe alert volume.
+They cannot measure a production false-alarm rate or detection F1.
 
 Normal-check evidence highlights changing memory measurements and latency tails.
 The detector's fixed reference can mistake background changes for incident evidence.
@@ -137,8 +130,10 @@ In the packet-loss case, checkout latency and `main_mem` are stronger than the
 currency-service evidence. This illustrates why anomaly severity and an originating
 fault can differ; it does not establish a propagation graph.
 
-Keep these failures in the report. Compare methods under frozen splits and equal
-observation windows before selecting a better detector or adding graph reasoning.
+The [training comparison](scenario_split.md#training-comparison) evaluates
+both detectors on the same windows across all 75 training recordings.
+The separate [validation step](scenario_split.md#validation-selection)
+selects the threshold and persistence settings.
 
 ## Interfaces and code
 
@@ -167,16 +162,3 @@ Each report incident directory contains diagnosis JSON, metric evidence, normal-
 evidence, and two ranking CSVs. Reference states are JSON files under
 `artifacts/statistical_baseline`; every saved state was reloaded and checked against
 the original prediction. Raw and blind telemetry are hash-verified and unchanged.
-
-## Your learning task
-
-1. Open the baseline report and inspect the packet-loss miss.
-2. Explain why checkout latency can outrank currency-service evidence.
-3. Find one metric responsible for a pre-injection alert.
-4. Explain why counting three bins is different from claiming three independent observations.
-5. Explain the difference between a constant reference, missing telemetry, and no anomaly.
-6. Load a saved reference state and identify which parameters came from past data.
-
-The [training comparison](scenario_split.md#training-comparison) extends the six
-development checks to all 75 assigned training incidents. Validation follows
-once the model selection rule and alert budget are specified.

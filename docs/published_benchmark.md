@@ -1,4 +1,4 @@
-# Phase 24 · Published ranking benchmarks
+# Comparing RootIQ with N-Sigma and BARO
 
 **RootIQ ranked the injected service first in 25 of 30 automatic replays
 on Sock Shop.** N-Sigma reached 13 with the same raw inputs and 20 with
@@ -12,7 +12,7 @@ The [protocol](../configs/published_benchmark_v1.json) was frozen before
 acquiring the 30 RE3 Sock Shop recordings. They cover nine service and
 fault combinations with three or four repetitions each. The other 30 cases
 are the ten previously inspected [Online Boutique scenarios](independent_replay.md).
-Their full event histories had to match the saved Phase 23 run.
+Their full event histories had to match the saved independent replay.
 All 60 cases had recognized metric columns and no columns were excluded
 by the shared input schema.
 
@@ -118,7 +118,7 @@ now inspected, so future changes need fresh independent evidence.
 
 ## Reproduce
 
-The [Phase 23 workspace](independent_replay.md#reproduce-and-verify) and
+The [completed Online Boutique replay](independent_replay.md#reproduce-and-verify) and
 project environment are prerequisites. Run from RootIQ. For a first run
 on a separate checkout, freeze before downloading Sock Shop telemetry.
 

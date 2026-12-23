@@ -8,7 +8,7 @@ the reverse of what the rule expected.
 
 ## Reproduce the comparison
 
-Prepare the [RE2 training partition](../README.md#re2-training-data) once,
+Prepare the [RE2 training partition](experiments.md#re2-training-data) once,
 then run the following command from RootIQ in PowerShell.
 
 ```powershell

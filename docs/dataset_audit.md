@@ -1,4 +1,4 @@
-# Initial dataset audit
+# RCAEval data quality and provenance
 
 ## Measured observations
 
@@ -8,7 +8,7 @@ RCAEval Hugging Face repository and inspected on 13 December 2026.
 | Property | Measured value |
 | --- | --- |
 | Dataset revision | `8b6c06a7a15bcecdbf70b611a13b789c5925dc17` |
-| Incident role | Development only; exclude from held-out testing |
+| Incident role | Development only, excluded from held-out testing |
 | Timestamps | 4,201 |
 | Metric columns | 49 |
 | UTC start | 2023-05-27 15:16:28 |
@@ -33,17 +33,30 @@ cadence, missingness, or feature set of every RCAEval incident.
 - Rerunning preparation verifies existing hashes without querying the network.
 - This initial audit preceded the [training comparison](scenario_split.md#training-comparison).
 
-This stage implements logical label separation, not an operating-system security
-boundary. Separate mounts/process permissions are planned for later deployment.
+The preparation scripts separate telemetry from labels in the file layout.
+A local process still has the permissions of the user running it. The
+[container build](release.md#run-the-full-stack) excludes the dataset.
 
-## Network compatibility and exact fallback
+## Inspecting a recording
 
-The Python HTTP transport and Python-launched curl transfers were reset in this
-session. Direct Windows curl transfers with HTTP/1.1 and TLS 1.2 succeeded.
-Certificate verification remained enabled. The underlying network cause is not
-established.
+The [metric loader](../src/rootiq/data/metrics.py) converts Unix timestamps
+to UTC, sorts observations and rejects duplicate timestamps and infinite
+measurements. It preserves missing values. A zero reading is an observation,
+while a missing value gives no evidence about service health.
 
-For a new checkout, run these commands from the project directory after setup:
+Inspect the cadence of each metric separately. A table can combine series
+that report at different intervals. To inspect a specific recording, run
+`scripts/inspect_initial_data.py --metrics` with its blind Parquet path.
+The report lists per-metric coverage, sampling intervals and constant series.
+
+## Manual download fallback
+
+Start with the [standard downloader](experiments.md#initial-data). If the
+HTTP transport fails on Windows, the commands below fetch the same pinned
+files directly with curl. Use an empty destination to avoid overwriting
+existing inputs. Certificate verification stays enabled.
+
+Run from the repository root after [Python setup](README.md#windows-setup).
 
 ```powershell
 $rootiqRevision = '8b6c06a7a15bcecdbf70b611a13b789c5925dc17'
@@ -63,15 +76,15 @@ preparation path validates file contents and index/onset agreement, then records
 their hashes. It does not independently authenticate manually supplied files, so
 obtain them from the pinned official URLs above.
 
-The source case name in these reproduction commands reveals the development
-label. Future evaluation incidents must be prepared privately, with opaque IDs
-and grouped splits, before being supplied to ranking components.
+The source name in these commands identifies the fault in a development
+recording. The evaluation pipeline assigns opaque IDs and keeps all
+repetitions of this scenario in training. See the
+[RCAEval dataset card](https://huggingface.co/datasets/phamquiluan/RCAEval)
+for the source schema.
 
-Source documentation: [official dataset card](https://huggingface.co/datasets/phamquiluan/RCAEval).
+## Development cohort
 
-## Subsequent development cohort
-
-The next implementation milestone prepared five additional RE1-OB development
-incidents from the same pinned revision, for six in total. The original measurements
-and hashes above remain unchanged. See `docs/statistical_baseline.md` for the
-cohort, protocol, schema differences, and development-only results.
+The [statistical baseline](statistical_baseline.md) extends this audit to
+six development recordings from the same pinned revision. The
+[scenario split](scenario_split.md) documents how the remaining recordings
+were assigned to training, validation and test partitions.

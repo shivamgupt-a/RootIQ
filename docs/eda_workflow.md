@@ -1,4 +1,4 @@
-# Initial incident EDA: methods and interpretation
+# Exploratory analysis of an RE1 incident
 
 ## Scope
 
@@ -98,20 +98,20 @@ the exported CSV tables.
 
 ## Consequences for modelling
 
-Start with a pre-reference robust statistical baseline. Keep raw evidence and
-missingness indicators. Treat constant references explicitly. Add persistence
-while accounting for repeated measurements. Verify metric units and aggregation
-semantics before attaching percentage, byte, or millisecond labels.
+The [statistical baseline](statistical_baseline.md) fits a reference
+period before the incident, distinguishes missing readings from constant
+values and requires sustained evidence. Metric units depend on the source
+and aggregation method.
 
-Inspect additional development incidents before choosing thresholds or models.
-Fit feature-selection policies on permitted development data, not on this case's
-full recording. Keep all windows from an incident together and group repetitions
-of related fault scenarios during evaluation. This incident remains development-only.
+This recording remains in development. The
+[scenario split](scenario_split.md) groups repeated faults, and
+[validation](scenario_split.md#validation-selection) uses separate
+recordings to choose thresholds.
 
 ## Efficiency and file boundary
 
-One 1.6 MB metric frame is analysed. The bootstrap is limited to six metrics;
-49-metric correlations are calculated once for each period/representation.
+The analysis uses a single 1.6 MB frame. It bootstraps six metrics and
+computes correlations across all 49 metrics once per period and representation.
 Figures use a noninteractive backend and are closed after saving.
 The HTML embeds its PNGs and requires no server or CDN.
 

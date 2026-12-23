@@ -15,7 +15,7 @@ from these three scenarios are now reserved for training.
 | 3 | Recommendation socket failure | 131,908 | 303,835 | 14,283 | 1,527 |
 | Total | Three recordings | 464,454 | 1,079,415 | 50,755 | 1,534 |
 
-Use the [setup and download commands](../README.md#re2-logs-and-traces)
+Use the [setup and download commands](experiments.md#re2-logs-and-traces)
 once. To verify the existing files and regenerate the report offline, run
 the following commands from RootIQ.
 
@@ -79,7 +79,7 @@ cutoff before use in replay or diagnosis.
 
 ## Frozen scenario split
 
-The [split commands](../README.md#re2-scenario-split) use the pinned catalogue,
+The [split commands](experiments.md#re2-scenario-split) use the pinned catalogue,
 the development plan and the private registry. No additional downloads are
 needed. The catalogue contains five services crossed with six fault types and
 three repetitions per combination. Every repetition, modality and derived
@@ -115,7 +115,7 @@ on either side of injection. The training audit uses that common duration.
 
 ## Training preparation
 
-Follow the [PowerShell instructions](../README.md#re2-training-data) after
+Follow the [PowerShell instructions](experiments.md#re2-training-data) after
 creating the frozen split. The training script verifies the split, pinned
 catalogue and development registry before resolving the download list.
 With the development cohort in place, the 51 remaining incidents require

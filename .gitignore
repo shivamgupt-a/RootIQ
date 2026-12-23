@@ -1,16 +1,39 @@
+# Local Python environments and test output
 /.venv/
 /.cache/
 __pycache__/
+*.py[cod]
 *.egg-info/
 .pytest_cache/
 pytest-cache-files-*/
 .ruff_cache/
 .ipynb_checkpoints/
+.coverage
+.coverage.*
+htmlcov/
+
+# Machine-specific settings and credentials
+/.idea/
+/.vscode/
+/.github/modernize/.runtime/
+.DS_Store
+Thumbs.db
+*.log
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Private telemetry, local experiments and generated reports
 /data/
 /artifacts/
 /reports/generated/
+*.parquet
+
+# Dashboard dependencies and build output
 /dashboard/node_modules/
 /dashboard/dist/
+/dashboard/coverage/

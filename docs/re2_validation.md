@@ -31,7 +31,7 @@ repetitions within a group can be related.
 
 ## Run the offline checks
 
-After [training preparation](../README.md#re2-training-data), use PowerShell
+After [training preparation](experiments.md#re2-training-data), use PowerShell
 from RootIQ. The first command must precede RE2 holdout acquisition.
 
 ```powershell

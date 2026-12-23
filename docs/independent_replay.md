@@ -1,4 +1,4 @@
-# Phase 23 · Independent replay on RE3 Online Boutique
+# Independent replay on RE3 Online Boutique
 
 **Ten-minute grouping passed the frozen comparison.** It withheld 52 of 176
 notifications, including 14 before injection. All 30 recordings retained
@@ -102,8 +102,10 @@ match abstained. A descriptive post-run count places the injected service
 in the top three in 25/30 recordings. None of these observations were used
 to change the scoring rule.
 
-Use development or synthetic recordings to study service-aware cooldowns.
-The next model comparison must mark RE3-OB as previously inspected.
+The [development cooldown experiment](checkpoint.md#cooldown-experiment)
+tested separate service clocks on nine training recordings. A future
+independent evaluation needs fresh data because these RE3 results have
+already informed the design.
 
 ## Reproduce and verify
 

@@ -1,12 +1,15 @@
 # Historical incident replay
 
-The replay answers two questions. When does enough telemetry exist to raise an
-alert? When can RootIQ explain that alert using the earlier service ranking
-method? The answers can differ by several minutes.
+An alert marks a sustained metric change. A diagnosis needs enough
+follow-up measurements to rank candidate services. Replay preserves
+both timestamps so the dashboard can show exactly which evidence was
+available at each point in the recording.
+
+![Synthetic checkout CPU change at 04:00, alert at 04:30 and diagnosis at 07:00](assets/replay.svg)
 
 ## Run the development experiment
 
-Prepare the six RE1 development recordings, the [RE2 development cohort](re2_evidence.md)
+Prepare the [six RE1 development recordings](experiments.md#re1-development-and-split), the [RE2 development cohort](re2_evidence.md)
 and both [RE1](scenario_split.md) and [RE2](re2_evidence.md#frozen-scenario-split)
 scenario splits. All nine recordings belong to training groups. Run from
 RootIQ with the project environment installed.

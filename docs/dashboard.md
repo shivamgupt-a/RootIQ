@@ -1,8 +1,10 @@
 # Investigating an alert in RootIQ
 
 The React and TypeScript dashboard runs at [http://127.0.0.1:8000](http://127.0.0.1:8000/).
-Follow the [setup and build steps](../README.md#run-the-dashboard) first.
-FastAPI serves the compiled page and assets. There is no second server to start.
+FastAPI serves the compiled dashboard and the API on the same port.
+For this walkthrough, [prepare the development replay](experiments.md#development-replay)
+and [start the server with the archive enabled](README.md#run-the-dashboard).
+The [synthetic demo](release.md#one-minute-walkthrough) has a different timeline.
 
 ## Follow the checkout CPU alert
 

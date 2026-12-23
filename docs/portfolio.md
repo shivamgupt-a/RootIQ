@@ -42,7 +42,7 @@ service. The demo uses synthetic measurements throughout.
 | Whether to require dependency data | Metrics alone and a graph variant both ranked the injected service first in [18 of 18 RE2 validation cases](re2_validation.md#validation-results). | Keep the metrics-only ranking rule. The dashboard map shows reference dependencies for investigation. |
 
 With the fault start supplied, the selected approaches placed the injected
-service in the top three in [25/25 RE1 test cases](../README.md#final-test-evaluation)
+service in the top three in [25/25 RE1 test cases](scenario_split.md#final-test-evaluation)
 and first in [18/18 RE2 test cases](re2_test.md#held-out-results).
 These experiments held out five and six scenarios respectively.
 
@@ -69,8 +69,13 @@ On Online Boutique, 27 of 30 recordings had a qualifying alert within
 180 seconds. In each miss, a Redis disk I/O alert used measurements from
 both sides of the injection. It failed the matching rule but started a
 60-second global cooldown that blocked a fresh signal from the injected
-service. A useful next experiment is to test cooldowns per service on
-development data, then evaluate on fresh incidents.
+service.
+
+A [follow-up experiment](checkpoint.md#cooldown-experiment) gave each
+service its own cooldown on nine development recordings. Alerts rose
+from 59 to 124, and no match arrived sooner. All nine already had a
+match, so that experiment could measure alert cost but could not show
+whether the alternative would recover misses.
 
 A separate [notification grouping experiment](independent_replay.md)
 reduced notifications from 176 to 124 while preserving all 27 matches

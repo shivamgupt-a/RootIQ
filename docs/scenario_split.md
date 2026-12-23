@@ -1,4 +1,4 @@
-# Frozen scenario split and evidence review
+# RE1 scenario split and detector selection
 
 ## Why this step comes before tuning
 
@@ -7,9 +7,10 @@ the injected service while also producing pre-injection alerts. The packet-loss
 source ranks fourth. Those observations can guide training/validation experiments,
 but they cannot be reused as evidence of unseen-test performance.
 
-The saved baseline report and evidence tables were reviewed directly. Browser
-preview was unavailable in this session, so no visual browser review is claimed.
-No baseline settings or predictions were changed during split construction.
+Randomly splitting timestamp rows can place adjacent windows from the
+same incident on both sides of an evaluation. Splitting by incident ID
+alone can still expose the same injected fault through another repetition.
+Grouping by service and fault keeps those related recordings together.
 
 ## Assignment
 
@@ -78,9 +79,8 @@ and revision before reading per-incident telemetry. Its development cases must a
 be training members. Validation/test IDs, unknown cases, duplicate requests, and
 changed split inputs fail closed.
 
-Future training/window-generation code must use the same membership guard. A
-separate, explicit evaluation entry point should access validation or test; a
-training command must not silently filter out protected cases and continue.
+Training and window generation use the same membership check. Separate
+evaluation commands read the validation and test partitions.
 
 Labels and original source names remain in private metadata. Inference receives
 blind telemetry rather than this split manifest. Public audit files expose
@@ -201,10 +201,9 @@ incidents and two currencyservice disk incidents. The other three scenarios
 each had five first-place diagnoses. These patterns motivate examining
 dependency and timing evidence in later experiments using development data.
 
-## Learning task
+## Reproduction
 
-Explain why randomly splitting timestamp rows leaks an incident across partitions.
-Then explain why placing repetition 1 in training and repetition 2 of the same
-service/fault experiment in test is weaker than holding out their whole scenario.
-Finally, explain how the original six development cases relate to the 75 training
-incidents and why the comparison has 15 scenario groups.
+Follow the [RE1 commands](experiments.md#re1-detector-selection) to
+reproduce the comparison and selection. To audit an existing run,
+[recompute the final predictions](experiments.md#verify-both-final-evaluations-offline)
+and compare the saved exports.

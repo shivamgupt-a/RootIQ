@@ -5,7 +5,7 @@ container both work without RCAEval. Only the container runs the API.
 
 ## Build the offline demo
 
-Complete [Windows setup](../README.md#windows-setup) and install Node.js
+Complete [Windows setup](README.md#windows-setup) and install Node.js
 22.12+ with npm. The build needs network access to install packages.
 Once built, the file works offline with JavaScript enabled.
 
@@ -134,4 +134,4 @@ and match the commit to `git rev-parse HEAD`. Confirm **test** and
 14 days and may contain partial captures if a browser check failed.
 CI uses synthetic fixtures.
 Reproducing the frozen evaluations separately requires the
-[local experiment records](../README.md#verify-both-final-evaluations-offline).
+[local experiment records](experiments.md#verify-both-final-evaluations-offline).

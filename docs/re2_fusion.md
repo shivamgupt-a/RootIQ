@@ -7,7 +7,7 @@ service and fault combinations. Each combination has three repetitions.
 
 ## Reproduce the experiment
 
-Complete the [training preparation](../README.md#re2-training-data) once.
+Complete the [training preparation](experiments.md#re2-training-data) once.
 From RootIQ, run the following command offline.
 
 ```powershell
