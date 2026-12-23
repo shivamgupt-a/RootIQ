@@ -3,9 +3,13 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { JSDOM } from 'jsdom'
 
-const path = new URL('../../artifacts/RootIQ-demo.html', import.meta.url)
+const hosted = process.argv.includes('--site')
+const path = new URL(
+  hosted ? '../../artifacts/public-demo/dist/index.html' : '../../artifacts/RootIQ-demo.html',
+  import.meta.url,
+)
 const html = await readFile(path, 'utf8')
-const { window } = new JSDOM(html, { url: path.href })
+const { window } = new JSDOM(html, { url: hosted ? 'https://rootiq.example/' : path.href })
 const { document } = window
 const requests = []
 Object.assign(globalThis, {
@@ -26,7 +30,9 @@ try {
   const source = select('script[type="module"]').textContent
   await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'))
   await waitFor(() => select('.lead h3')?.textContent === 'checkoutservice')
-  assert.match(select('.meta').textContent, /Offline demo/)
+  assert.equal(select('.meta').textContent, hosted ? 'Interactive demo' : 'Offline demo')
+  assert.equal(select('a[href="/docs"]'), null)
+  assert.match(select('footer').textContent, /Synthetic data/)
   const slider = select('input[type="range"]')
   const setTime = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set
   function seek(t) {
@@ -39,7 +45,7 @@ try {
   seek(680)
   await waitFor(() => select('.lead h3')?.textContent === 'No qualifying shift')
   assert.deepEqual(requests, [])
-  console.log('Portable demo passed. Ranking, rewind and abstention verified offline.')
+  console.log('Verified ' + (hosted ? 'hosted' : 'offline') + ' ranking, rewind and abstention without network requests.')
 } finally {
   window.close()
 }

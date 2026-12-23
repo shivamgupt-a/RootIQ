@@ -1,7 +1,29 @@
 # Run and verify RootIQ
 
-Run commands from the repository root. The portable demo and the default
-container both work without RCAEval. Only the container runs the API.
+Run commands from the repository root. The public demo, portable file
+and default container all work without RCAEval. Only the container runs
+the API.
+
+## Public interactive demo
+
+[Open RootIQ](https://rootiq-demo.shivamgupt002.chatgpt.site) to replay a synthetic checkout CPU
+shift and a brief cart CPU spike. The Python engine computes the events at
+build time. The page includes the replay, UI, font and license notices.
+Visitors can inspect the evidence, rewind and export the visible events
+without sending telemetry to an analysis service.
+
+After [building the dashboard](README.md#run-the-dashboard), generate and
+check the static page from the repository root.
+
+```powershell
+.\.venv\Scripts\python.exe -B scripts/build_demo.py --site
+node dashboard/tests/portable.mjs --site
+```
+
+The only web asset to publish is `artifacts/public-demo/dist/index.html`.
+Keep datasets, private reports, API credentials and the surrounding
+`artifacts/` folder off the web server. The public deployment is a
+snapshot. GitHub Actions tests new builds and leaves publication separate.
 
 ## Build the offline demo
 

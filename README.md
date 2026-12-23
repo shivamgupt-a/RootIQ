@@ -7,7 +7,7 @@ investigating and shows the measurements behind each rank. Replay an incident
 one second at a time to see when an alert first became possible and when there
 was enough evidence to name a leading candidate.
 
-[Quickstart](#quickstart) · [Case study](docs/portfolio.md) · [Architecture](docs/architecture.md) · [API](docs/api.md) · [Documentation](docs/README.md)
+[**Try the live demo**](https://rootiq-demo.shivamgupt002.chatgpt.site) · [Quickstart](#quickstart) · [Case study](docs/portfolio.md) · [Architecture](docs/architecture.md) · [API](docs/api.md) · [Documentation](docs/README.md)
 
 ![RootIQ dashboard showing checkout CPU rising, a confirmed alert at 04:30 and checkout ranked ahead of payment at 07:00](docs/assets/checkout-replay.png)
 
@@ -16,6 +16,13 @@ alert at 04:30 and ranks checkout first at 07:00. Select E002 to inspect
 the measurements behind that decision.*
 
 ## Quickstart
+
+Open the [interactive replay](https://rootiq-demo.shivamgupt002.chatgpt.site) in a browser.
+Rewind from **07:00** to **06:59** to see the alert before a ranking
+was available. At **11:20**, a brief cart CPU spike leaves no qualifying
+service. The demo uses synthetic data and runs entirely in your browser.
+
+### Run the full stack locally
 
 Run the dashboard and API with Docker Compose v2 and Linux containers.
 The example uses synthetic telemetry and requires no dataset download.
@@ -27,15 +34,14 @@ docker compose up --build --wait
 ```
 
 Open the [dashboard](http://127.0.0.1:8000/) or the
-[interactive API](http://127.0.0.1:8000/docs). Rewind the dashboard from
-**07:00** to **06:59**. The alert stays visible while the diagnosis disappears.
+[interactive API](http://127.0.0.1:8000/docs).
 Stop the stack with `docker compose down`.
 
 - **Without Docker** — [Run locally with Python and Node.js](docs/README.md#windows-setup).
 - **Without a server** — Download the `RootIQ-offline-demo` artifact from a
   [successful workflow run](https://github.com/shivamgupt-a/RootIQ/actions/workflows/ci.yml)
   when available, or [build the standalone HTML demo](docs/release.md#build-the-offline-demo).
-  The offline version also shows an alert that ends without a ranking.
+  It includes the same two alerts as the public demo.
 
 ## How it works
 

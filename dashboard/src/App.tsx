@@ -188,7 +188,7 @@ export default function App({offline}: { offline?: Replay }) {
         <button key={name} aria-current={name===view ? 'page' : undefined} onClick={() => navigate(name)}>
           <Icon size={17}/>{name}</button>)}</nav>
       <div className="meta">
-        {offline ? <span>Offline demo</span> : <>
+        {offline ? <span>{window.location.protocol === 'file:' ? 'Offline demo' : 'Interactive demo'}</span> : <>
         <span className={error ? 'offline' : run ? 'online' : 'loading'}>
           {error ? 'Unavailable' : run ? 'API connected' : 'Connecting'}</span>
         <a href="/docs" aria-label="API docs" target="_blank" rel="noreferrer"><BookOpen size={16}/>API docs<ArrowUpRight size={14}/></a>

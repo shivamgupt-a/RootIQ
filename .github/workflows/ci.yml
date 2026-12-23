@@ -48,10 +48,12 @@ jobs:
           node --test tests/replay_player.test.cjs
           npm --prefix dashboard test
           npm --prefix dashboard run build
-      - name: Verify the synthetic offline demo
+      - name: Verify the offline and hosted synthetic demos
         run: |
           python scripts/build_demo.py
           node dashboard/tests/portable.mjs
+          python scripts/build_demo.py --site
+          node dashboard/tests/portable.mjs --site
       - name: Check offline playback in Chrome without network access
         run: node dashboard/tests/release.mjs offline
       - uses: actions/upload-artifact@v6

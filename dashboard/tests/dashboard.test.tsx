@@ -38,9 +38,9 @@ afterEach(()=>{
   vi.restoreAllMocks()
 })
 
-it('replays the offline sample without contacting an API',()=>{
+it('replays an embedded sample over HTTP without contacting an API',()=>{
   render(<App offline={replay}/>)
-  expect(screen.getByText('Offline demo')).toBeTruthy()
+  expect(screen.getByText('Interactive demo')).toBeTruthy()
   expect(screen.getByText(/Synthetic example/)).toBeTruthy()
   expect(screen.queryByText('API docs')).toBeNull()
   expect(screen.getByText('Inspect the CPU load.')).toBeTruthy()

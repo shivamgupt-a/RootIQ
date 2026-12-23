@@ -11,7 +11,7 @@ service ranked first in **25 of 30 Sock Shop** incidents and **19 of 30
 Online Boutique** incidents. A rank suggests where to look. Establishing
 cause still requires investigation.
 
-[Run the synthetic demo](release.md#build-the-offline-demo) ·
+[Try the live demo](https://rootiq-demo.shivamgupt002.chatgpt.site) ·
 [Inspect the architecture](architecture.md) ·
 [Review the benchmark](published_benchmark.md) ·
 [Check API performance](performance.md)
@@ -20,7 +20,7 @@ cause still requires investigation.
 
 ![Synthetic incident at 07:00. Checkout leads payment. The evidence panel shows a CPU median increase from 1.001 to 12.08.](assets/checkout-replay.png)
 
-In the [offline demo](release.md#one-minute-walkthrough), start at **07:00**.
+In the [demo walkthrough](release.md#one-minute-walkthrough), start at **07:00**.
 Select **E002** to inspect checkout CPU. The median rose from 1.001 to
 12.08, well beyond its 0.2401 threshold. Payment latency also increased,
 but its change was smaller relative to its own threshold. The next step

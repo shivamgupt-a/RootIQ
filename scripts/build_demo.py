@@ -1,5 +1,6 @@
-"""Build a portable demonstration from synthetic telemetry and the compiled dashboard."""
+"""Build a standalone replay from synthetic telemetry and the compiled dashboard."""
 
+import argparse
 import base64
 import json
 import math
@@ -12,6 +13,7 @@ from rootiq.replay import replay
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = Path("artifacts/RootIQ-demo.html")
+SITE_OUTPUT = Path("artifacts/public-demo/dist/index.html")
 
 
 def example():
@@ -75,7 +77,9 @@ def render(root):
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:;
 style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>RootIQ · Offline demonstration</title>
+<title>RootIQ · Interactive incident replay</title>
+<meta name="description" content="Investigate a synthetic microservice incident. Rewind the alert,
+compare service rankings and inspect the metrics behind each diagnosis.">
 <style>body{{margin:0}}{css}</style></head>
 <body><div id="root"></div>
 <noscript>Enable JavaScript to replay the synthetic incident.</noscript>
@@ -86,8 +90,11 @@ style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-act
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--site", action="store_true", help="Write the static site's index.html")
+    args = parser.parse_args()
     page = render(ROOT)
-    output = ROOT / OUTPUT
+    output = ROOT / (SITE_OUTPUT if args.site else OUTPUT)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_bytes(page.encode("utf-8"))
     print(output)
