@@ -6,7 +6,7 @@ the API.
 
 ## Public interactive demo
 
-[Open RootIQ](https://rootiq-demo.shivamgupt002.chatgpt.site) to replay a synthetic checkout CPU
+[Open RootIQ](https://shivamgupt-a.github.io/rootiq-demo/) to replay a synthetic checkout CPU
 shift and a brief cart CPU spike. The Python engine computes the events at
 build time. The page includes the replay, UI, font and license notices.
 Visitors can inspect the evidence, rewind and export the visible events
@@ -20,10 +20,12 @@ check the static page from the repository root.
 node dashboard/tests/portable.mjs --site
 ```
 
-The only web asset to publish is `artifacts/public-demo/dist/index.html`.
-Keep datasets, private reports, API credentials and the surrounding
-`artifacts/` folder off the web server. The public deployment is a
-snapshot. GitHub Actions tests new builds and leaves publication separate.
+GitHub Pages serves the root of the `main` branch in the separate
+[rootiq-demo repository](https://github.com/shivamgupt-a/rootiq-demo).
+To publish a new version, copy only `artifacts/public-demo/dist/index.html`
+to that repository's root. Keep the empty `.nojekyll` file alongside it.
+Commit and push the updated page there after checking the synthetic replay.
+The main project's CI tests both formats and leaves publication separate.
 
 ## Build the offline demo
 

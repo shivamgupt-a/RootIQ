@@ -1,6 +1,6 @@
 # RootIQ documentation
 
-[Live demo](https://rootiq-demo.shivamgupt002.chatgpt.site) · [Project overview](../README.md) · [Docker quickstart](../README.md#run-the-full-stack-locally) · [Local setup](#windows-setup) · [Experiment guide](experiments.md)
+[Live demo](https://shivamgupt-a.github.io/rootiq-demo/) · [Project overview](../README.md) · [Docker quickstart](../README.md#run-the-full-stack-locally) · [Local setup](#windows-setup) · [Experiment guide](experiments.md)
 
 ## Start here
 

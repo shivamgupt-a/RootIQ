@@ -11,7 +11,7 @@ service ranked first in **25 of 30 Sock Shop** incidents and **19 of 30
 Online Boutique** incidents. A rank suggests where to look. Establishing
 cause still requires investigation.
 
-[Try the live demo](https://rootiq-demo.shivamgupt002.chatgpt.site) ·
+[Try the live demo](https://shivamgupt-a.github.io/rootiq-demo/) ·
 [Inspect the architecture](architecture.md) ·
 [Review the benchmark](published_benchmark.md) ·
 [Check API performance](performance.md)

@@ -9,7 +9,7 @@ const path = new URL(
   import.meta.url,
 )
 const html = await readFile(path, 'utf8')
-const { window } = new JSDOM(html, { url: hosted ? 'https://rootiq.example/' : path.href })
+const { window } = new JSDOM(html, { url: hosted ? 'https://rootiq.example/rootiq-demo/' : path.href })
 const { document } = window
 const requests = []
 Object.assign(globalThis, {

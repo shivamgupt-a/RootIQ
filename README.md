@@ -7,7 +7,7 @@ investigating and shows the measurements behind each rank. Replay an incident
 one second at a time to see when an alert first became possible and when there
 was enough evidence to name a leading candidate.
 
-[**Try the live demo**](https://rootiq-demo.shivamgupt002.chatgpt.site) · [Quickstart](#quickstart) · [Case study](docs/portfolio.md) · [Architecture](docs/architecture.md) · [API](docs/api.md) · [Documentation](docs/README.md)
+[**Try the live demo**](https://shivamgupt-a.github.io/rootiq-demo/) · [Quickstart](#quickstart) · [Case study](docs/portfolio.md) · [Architecture](docs/architecture.md) · [API](docs/api.md) · [Documentation](docs/README.md)
 
 ![RootIQ dashboard showing checkout CPU rising, a confirmed alert at 04:30 and checkout ranked ahead of payment at 07:00](docs/assets/checkout-replay.png)
 
@@ -17,7 +17,7 @@ the measurements behind that decision.*
 
 ## Quickstart
 
-Open the [interactive replay](https://rootiq-demo.shivamgupt002.chatgpt.site) in a browser.
+Open the [interactive replay](https://shivamgupt-a.github.io/rootiq-demo/) in a browser.
 Rewind from **07:00** to **06:59** to see the alert before a ranking
 was available. At **11:20**, a brief cart CPU spike leaves no qualifying
 service. The demo uses synthetic data and runs entirely in your browser.
